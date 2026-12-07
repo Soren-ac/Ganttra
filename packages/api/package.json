@@ -1,0 +1,52 @@
+{
+  "name": "@ganttra/api",
+  "version": "0.1.0",
+  "description": "The Ganttra API contract: the domain interface, wire resources, HTTP router, MCP handler and client",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Soren-ac/Ganttra.git",
+    "directory": "packages/api"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./contract": "./src/contract.ts",
+    "./testing": "./test/fakeApi.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./client": {
+        "types": "./dist/client.d.ts",
+        "default": "./dist/client.js"
+      },
+      "./contract": {
+        "types": "./dist/contract.d.ts",
+        "default": "./dist/contract.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
+      }
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
+  "dependencies": {
+    "@ganttra/core": "workspace:*",
+    "@valibot/to-json-schema": "1.8.0",
+    "hono": "4.13.13",
+    "mcp-lite": "0.10.0",
+    "valibot": "1.5.0"
+  }
+}

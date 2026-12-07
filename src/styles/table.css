@@ -1,0 +1,317 @@
+.pm-table-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.pm-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pm-space-2);
+  padding: 6px var(--pm-space-3);
+  margin: var(--pm-space-2) var(--pm-space-4) var(--pm-space-1);
+  background: var(--pm-accent-tint);
+  border: 1px solid var(--pm-accent-border);
+  border-radius: var(--pm-radius-md);
+  flex-shrink: 0;
+  animation: pm-bulk-bar-in var(--pm-duration-fast) var(--pm-ease-standard);
+}
+@keyframes pm-bulk-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.pm-bulk-bar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--pm-space-2);
+}
+.pm-bulk-bar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--pm-space-1);
+}
+.pm-bulk-bar-count {
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-accent);
+  white-space: nowrap;
+  padding-right: var(--pm-space-1);
+}
+
+.pm-table-row--selected {
+  background: var(--pm-accent-tint);
+  box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.pm-table-wrapper {
+  flex: 1;
+  overflow: auto;
+}
+
+.pm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-ui-small);
+}
+
+.pm-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--pm-surface-subtle);
+  border-bottom: 1px solid var(--pm-border-default);
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--pm-tracking-caps);
+  color: var(--text-muted);
+  white-space: nowrap;
+  z-index: 10;
+  user-select: none;
+  transition: color var(--pm-duration-fast) var(--pm-ease-standard);
+}
+.pm-table-th-sortable {
+  cursor: pointer;
+}
+.pm-table thead th.pm-table-th-resizable {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pm-table-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+}
+.pm-table-resize::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 1px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background-color var(--pm-duration-fast) var(--pm-ease-standard);
+}
+.pm-table-resize:hover::after,
+.pm-table-th-resizable.is-resizing .pm-table-resize::after {
+  background: var(--interactive-accent);
+}
+.pm-table-th-resizable.is-hiding {
+  opacity: 0.4;
+}
+.pm-table-th-sortable:hover {
+  color: var(--text-normal);
+}
+
+.pm-table-row {
+  transition: background-color var(--pm-duration-fast) var(--pm-ease-standard);
+}
+.pm-table-row:not(.pm-table-row--selected):hover {
+  background: color-mix(in srgb, var(--text-normal) 3.5%, transparent);
+}
+.pm-table-row--done {
+  opacity: 0.56;
+}
+.pm-table-row--archived {
+  opacity: 0.44;
+  font-style: italic;
+}
+
+/* Optional grid, off unless asked for. The header keeps its own bottom rule in every mode. */
+.pm-table-wrapper[data-borders='horizontal'] .pm-table-row,
+.pm-table-wrapper[data-borders='both'] .pm-table-row {
+  border-bottom: 1px solid var(--pm-border-subtle);
+}
+.pm-table-wrapper[data-borders='vertical'] th,
+.pm-table-wrapper[data-borders='vertical'] td,
+.pm-table-wrapper[data-borders='both'] th,
+.pm-table-wrapper[data-borders='both'] td {
+  border-right: 1px solid var(--pm-border-subtle);
+}
+.pm-table-wrapper[data-borders='vertical'] tr > :last-child,
+.pm-table-wrapper[data-borders='both'] tr > :last-child {
+  border-right: none;
+}
+
+.pm-table-cell {
+  padding: 8px 12px;
+  vertical-align: middle;
+}
+.pm-table-cell-title {
+  --pm-tree-indent: 20px;
+  position: relative;
+  padding: 8px 12px 8px calc(var(--depth, 0) * var(--pm-tree-indent) + 8px);
+  vertical-align: middle;
+  min-width: 180px;
+}
+/* The cell stays a real table cell, so a row made taller by another column still centers
+   the title; the title, its badges and its tags are this flex row inside it. */
+.pm-table-title-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--pm-space-2);
+  flex-wrap: wrap;
+}
+
+/* One span per indent column; the deepest is the elbow into this row's title. */
+.pm-tree-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--level) * var(--pm-tree-indent));
+  width: var(--pm-tree-indent);
+  pointer-events: none;
+}
+.pm-tree-guide::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--pm-tree-indent) / 2);
+  width: 1px;
+  background: var(--pm-border-subtle);
+}
+.pm-tree-guide--last::before {
+  bottom: 50%;
+}
+.pm-tree-guide--elbow::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(var(--pm-tree-indent) / 2);
+  width: calc(var(--pm-tree-indent) / 2 + 4px);
+  height: 1px;
+  background: var(--pm-border-subtle);
+}
+.pm-table-cell-select {
+  width: 32px;
+  text-align: center;
+  padding: 0 var(--pm-space-1);
+  vertical-align: middle;
+}
+.pm-table-cell-select input[type='checkbox'] {
+  margin: 0;
+  cursor: pointer;
+}
+.pm-table-row .pm-table-cell-select input[type='checkbox'] {
+  opacity: 0;
+  transition: opacity var(--pm-duration-fast) var(--pm-ease-standard);
+  pointer-events: none;
+}
+.pm-table-row:hover .pm-table-cell-select input[type='checkbox'],
+.pm-table-row .pm-table-cell-select input[type='checkbox']:checked,
+.pm-table-row .pm-table-cell-select input[type='checkbox']:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.pm-table-cell-expand {
+  width: 32px;
+  text-align: center;
+  padding: 0;
+}
+
+.pm-collapse-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--pm-radius-xs);
+  cursor: pointer;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  --icon-size: 14px;
+  transition: color var(--pm-duration-fast) var(--pm-ease-standard);
+}
+.pm-collapse-toggle:hover {
+  color: var(--text-normal);
+}
+.pm-collapse-toggle:focus-visible {
+  outline: 2px solid var(--pm-focus-ring);
+  outline-offset: -2px;
+}
+.pm-collapse-toggle .svg-icon {
+  transition: transform var(--pm-duration-fast) var(--pm-ease-standard);
+}
+.pm-collapse-toggle.is-collapsed .svg-icon {
+  transform: rotate(-90deg);
+}
+.pm-table-cell-progress {
+  min-width: 120px;
+}
+.pm-table-cell-actions {
+  width: 40px;
+  text-align: center;
+}
+.pm-table-cell-assignees {
+  min-width: 80px;
+}
+
+.pm-task-title-text {
+  cursor: pointer;
+  font-weight: 500;
+  line-height: 1.4;
+  transition: color var(--pm-duration-fast) var(--pm-ease-standard);
+}
+.pm-task-title-text:hover {
+  color: var(--text-accent);
+}
+.pm-task-title-text:focus-visible {
+  outline: 2px solid var(--pm-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--pm-radius-xs);
+}
+
+.pm-table-tags {
+  display: flex;
+  gap: var(--pm-space-1);
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.pm-cf-link {
+  color: var(--text-accent);
+  cursor: pointer;
+}
+.pm-cf-link:hover {
+  text-decoration: underline;
+}
+.pm-cf-link:focus-visible {
+  outline: 2px solid var(--pm-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--pm-radius-xs);
+}
+.pm-cf-link--unresolved {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.pm-table-row:hover .pm-icon-btn--hover-only,
+.pm-modal-subtask-row:hover .pm-icon-btn--hover-only,
+.pm-saved-view-row:hover .pm-icon-btn--hover-only {
+  opacity: 1;
+}
+
+/* Virtual-scroll spacers; the renderer sets their height inline. */
+.pm-table-spacer td {
+  padding: 0;
+  border: 0;
+}
+
+.pm-table-add-row td {
+  padding: var(--pm-space-2) 12px;
+}

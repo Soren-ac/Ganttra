@@ -1,0 +1,134 @@
+/* Unified Design Tokens for Ganttra.
+   Anchored to Obsidian theme variables with 3-tier surface elevation, hairline borders,
+   static layered shadows, 4px/8px spacing rhythm, and GPU-composited motion tokens.
+   Covers .pm-root as well as modals/popovers mounted directly on document.body. */
+
+.pm-root,
+.pm-modal,
+.pm-confirm-modal,
+.pm-pop,
+.import-modal,
+.pm-gantt-drag-pill {
+  /* 3-tier surface elevation (Light) */
+  --pm-surface-canvas: var(--background-primary);
+  --pm-surface-subtle: color-mix(in srgb, var(--background-secondary) 68%, var(--background-primary));
+  --pm-surface-sunken: var(--background-secondary);
+  --pm-surface-raised: var(--background-primary);
+  --pm-surface-overlay: var(--background-primary);
+  --pm-surface-hover: var(--background-modifier-hover);
+
+  /* Hairline borders & accent states */
+  --pm-border-subtle: color-mix(in srgb, var(--background-modifier-border) 58%, transparent);
+  --pm-border-default: var(--background-modifier-border);
+  --pm-border-strong: var(--background-modifier-border-hover);
+  --pm-ghost-border: rgba(0, 0, 0, 0.07);
+  --pm-accent-tint: color-mix(in srgb, var(--interactive-accent) 11%, transparent);
+  --pm-accent-tint-hover: color-mix(in srgb, var(--interactive-accent) 17%, transparent);
+  --pm-accent-border: color-mix(in srgb, var(--interactive-accent) 28%, transparent);
+  --pm-accent-ring: color-mix(in srgb, var(--interactive-accent) 24%, transparent);
+  --pm-focus-ring: var(--background-modifier-border-focus, var(--interactive-accent));
+
+  /* Static multi-layer shadows (never animate box-shadow) */
+  --pm-shadow-ambient: rgba(0, 0, 0, 0.06);
+  --pm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --pm-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px var(--pm-ghost-border);
+  --pm-shadow-card-hover:
+    0 4px 12px -2px rgba(0, 0, 0, 0.09), 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 1px var(--pm-border-default);
+  --pm-shadow-popover: 0 10px 28px -4px rgba(0, 0, 0, 0.13), 0 2px 6px -1px rgba(0, 0, 0, 0.06);
+  --pm-shadow-fab: 0 6px 18px -2px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.12);
+
+  /* 4px / 8px spacing scale */
+  --pm-space-1: 4px;
+  --pm-space-2: 8px;
+  --pm-space-3: 12px;
+  --pm-space-4: 16px;
+  --pm-space-5: 20px;
+  --pm-space-6: 24px;
+  --pm-space-8: 32px;
+
+  /* Radii */
+  --pm-radius-xs: 4px;
+  --pm-radius-sm: 6px;
+  --pm-radius-md: 8px;
+  --pm-radius-lg: 12px;
+  --pm-radius-pill: 999px;
+
+  /* Typography tracking */
+  --pm-tracking-tight: -0.015em;
+  --pm-tracking-snug: -0.01em;
+  --pm-tracking-caps: 0.055em;
+
+  /* Motion (150-180ms crisp ease; GPU-composited properties only) */
+  --pm-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --pm-duration-fast: 150ms;
+  --pm-duration-normal: 180ms;
+
+  /* Gantt canvas surface tokens */
+  --pm-gantt-band-even: transparent;
+  --pm-gantt-band-odd: rgba(15, 23, 42, 0.022);
+  --pm-gantt-weekend: rgba(15, 23, 42, 0.025);
+  --pm-gantt-weekend-header: rgba(15, 23, 42, 0.04);
+  --pm-gantt-handle: rgba(255, 255, 255, 0.12);
+  --pm-gantt-handle-hover: rgba(255, 255, 255, 0.32);
+  --pm-gantt-handle-active: rgba(255, 255, 255, 0.52);
+  --pm-gantt-bar-label: rgba(255, 255, 255, 0.95);
+  --pm-gantt-bar-shadow: 0 1px 2px rgba(0, 0, 0, 0.65), 0 0 4px rgba(0, 0, 0, 0.4);
+}
+
+.theme-dark .pm-root,
+.theme-dark .pm-modal,
+.theme-dark .pm-confirm-modal,
+.theme-dark .pm-pop,
+.theme-dark .import-modal,
+.theme-dark .pm-gantt-drag-pill {
+  /* 3-tier surface elevation (Dark: raised cards lift above both canvas & recessed tracks, including Minimal Dark) */
+  --pm-surface-canvas: var(--background-primary);
+  --pm-surface-subtle: color-mix(in srgb, var(--background-secondary) 55%, var(--background-primary));
+  --pm-surface-sunken: color-mix(in srgb, var(--background-primary) 55%, var(--background-secondary));
+  --pm-surface-raised: color-mix(in srgb, var(--background-primary) 92%, var(--text-normal) 8%);
+  --pm-surface-overlay: color-mix(in srgb, var(--background-primary) 90%, var(--text-normal) 10%);
+
+  --pm-ghost-border: rgba(255, 255, 255, 0.08);
+  --pm-shadow-ambient: rgba(0, 0, 0, 0.28);
+  --pm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --pm-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.24), 0 0 0 1px var(--pm-ghost-border);
+  --pm-shadow-card-hover: 0 6px 16px -4px rgba(0, 0, 0, 0.44), 0 0 0 1px var(--pm-border-strong);
+  --pm-shadow-popover: 0 14px 36px -4px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.32);
+  --pm-shadow-fab: 0 8px 22px -2px rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.32);
+
+  --pm-gantt-band-odd: rgba(255, 255, 255, 0.025);
+  --pm-gantt-weekend: rgba(255, 255, 255, 0.025);
+  --pm-gantt-weekend-header: rgba(255, 255, 255, 0.045);
+}
+
+.pm-root {
+  font-family: var(--font-interface);
+  color: var(--text-normal);
+  background: var(--pm-surface-canvas);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-root,
+  .pm-root *,
+  .pm-root *::before,
+  .pm-root *::after,
+  .pm-modal,
+  .pm-modal *,
+  .pm-confirm-modal,
+  .pm-confirm-modal *,
+  .pm-pop,
+  .pm-pop *,
+  .import-modal,
+  .import-modal * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

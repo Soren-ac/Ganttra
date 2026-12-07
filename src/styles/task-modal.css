@@ -1,0 +1,204 @@
+.pm-modal {
+  max-width: 680px;
+  width: 90vw;
+  max-height: 88vh;
+}
+
+.pm-te-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  max-height: calc(88vh - 40px);
+  padding: 0;
+}
+
+.pm-input-error {
+  box-shadow: 0 0 0 2px var(--text-error);
+  border-radius: var(--pm-radius-xs);
+}
+
+.pm-modal-title-error {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-error);
+}
+.pm-modal-title-error[hidden] {
+  display: none;
+}
+
+.pm-prop-row {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  align-items: center;
+  gap: var(--pm-space-2);
+  padding: 5px 0;
+  min-height: 34px;
+}
+.pm-prop-label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pm-prop-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pm-prop-date {
+  padding: var(--pm-space-1) var(--pm-space-2);
+  border: 1px solid var(--pm-border-default);
+  border-radius: var(--pm-radius-sm);
+  background: var(--background-modifier-form-field, var(--pm-surface-sunken));
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color var(--pm-duration-fast) var(--pm-ease-standard);
+}
+.pm-prop-date:focus,
+.pm-prop-date:focus-visible {
+  border-color: var(--pm-focus-ring);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--pm-accent-ring);
+}
+
+.pm-prop-text {
+  padding: 5px var(--pm-space-2);
+  border: 1px solid var(--pm-border-default);
+  border-radius: var(--pm-radius-sm);
+  background: var(--background-modifier-form-field, var(--pm-surface-sunken));
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  width: 100%;
+  transition: border-color var(--pm-duration-fast) var(--pm-ease-standard);
+}
+.pm-prop-text:focus,
+.pm-prop-text:focus-visible {
+  border-color: var(--pm-focus-ring);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--pm-accent-ring);
+}
+
+.pm-prop-deps {
+  flex-wrap: wrap;
+}
+
+.pm-modal-section {
+  padding: 14px var(--pm-space-6);
+  border-top: 1px solid var(--pm-border-subtle);
+}
+.pm-modal-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.pm-modal-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--pm-tracking-caps);
+  color: var(--text-muted);
+  margin: 0 0 10px;
+}
+.pm-modal-section-header .pm-modal-section-title {
+  margin-bottom: 0;
+}
+
+.pm-modal-description {
+  width: 100%;
+  min-height: 80px;
+  height: var(--desc-height, auto);
+  padding: 6px var(--pm-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--pm-radius-sm);
+  background: transparent;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: 1.65;
+  resize: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  transition:
+    background-color var(--pm-duration-fast) var(--pm-ease-standard),
+    border-color var(--pm-duration-fast) var(--pm-ease-standard);
+}
+/* Hover and focus mark the field as editable, minus the ring core adds on textarea. */
+textarea.pm-modal-description:hover,
+textarea.pm-modal-description:focus {
+  background: var(--pm-surface-hover);
+  border-color: var(--pm-border-default);
+  box-shadow: none;
+  outline: none;
+}
+textarea.pm-modal-description:focus {
+  border-color: var(--pm-focus-ring);
+  box-shadow: 0 0 0 3px var(--pm-accent-ring);
+}
+
+.pm-modal-subtask-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pm-space-1);
+}
+/* min-height is the padding plus the button below it, so a row without a button
+   still matches the rows that have one. */
+.pm-modal-subtask-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pm-space-2);
+  min-height: 34px;
+  padding: 5px var(--pm-space-2);
+  border-radius: var(--pm-radius-sm);
+  transition: background-color var(--pm-duration-fast) var(--pm-ease-standard);
+}
+.pm-modal-subtask-row .pm-icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.pm-modal-subtask-row:hover {
+  background: var(--pm-surface-hover);
+}
+.pm-subtask-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.pm-subtask-title {
+  flex: 1;
+  font-size: var(--font-ui-small);
+  border-radius: var(--pm-radius-xs);
+  padding: 1px 3px;
+}
+.pm-subtask-title--done,
+a.pm-subtask-title--done {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.pm-modal-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--pm-space-2);
+  padding: 14px var(--pm-space-6);
+  border-top: 1px solid var(--pm-border-subtle);
+  background: var(--pm-surface-sunken);
+  position: sticky;
+  bottom: 0;
+}
+.pm-footer-spacer {
+  flex: 1;
+}
+
+.pm-confirm-modal .modal-content {
+  padding: var(--pm-space-4) var(--pm-space-5);
+}
+.pm-confirm-modal {
+  max-width: 380px;
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@ganttra/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#platform": "./src/platform.ts",
+    "#dom": "./src/dom.ts",
+    "#icons": "./src/icons.ts",
+    "#primitives/*": "./src/primitives/*.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./dom-shim": "./src/dom-shim.ts",
+    "./dom-platform": "./src/dom-platform.ts"
+  },
+  "dependencies": {
+    "@ganttra/core": "workspace:*"
+  }
+}

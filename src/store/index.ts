@@ -1,0 +1,37 @@
+export { archiveTask, collectArchivable, unarchiveTask, withoutBlockedDependents } from './ArchiveOps'
+export type { ArchiveCandidate } from './ArchiveOps'
+export { ProjectStore, TaskFileNameConflictError } from './ProjectStore'
+export type { ImportNoteOptions, TaskSource } from './TaskSource'
+export { ProjectScope, resolveScopePaths, scopeKey, selectionSpec } from './ProjectScope'
+export type { ScopeSpec } from './ProjectScope'
+export { VaultIndex } from './VaultIndex'
+export type { ProjectRef, TaskRef } from './VaultIndex'
+export {
+  createPersonLink,
+  createPersonNote,
+  matchPersonNotes,
+  personCandidates,
+  personColor,
+  personKey,
+  personKeyer,
+  personLink,
+  personNotes,
+  resolvePeople,
+  resolvePerson
+} from './people'
+export type { PersonCandidate, PersonLinkState, PersonMatch, PersonRef } from './people'
+export {
+  createTaskDocNote,
+  DOCS_FOLDER_NAME,
+  fileToWikilink,
+  findIgnoringCase,
+  folderOf,
+  newProjectFolder,
+  projectDocsFolder,
+  projectFilePath,
+  projectFolderOf,
+  projectPathForTaskPath,
+  projectTaskFolder,
+  resolveVaultLinkFile,
+  TASK_FOLDER_NAME
+} from './vaultFs'

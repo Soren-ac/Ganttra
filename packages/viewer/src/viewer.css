@@ -1,0 +1,11 @@
+@import './theme.css';
+@import '../../../src/styles/variables.css';
+@import '../../../src/styles/chrome.css';
+@import '../../../src/styles/view-header.css';
+@import '../../../src/styles/table.css';
+@import '../../../src/styles/gantt.css';
+@import '../../../src/styles/kanban.css';
+@import '../../../src/styles/task-modal.css';
+@import '../../../src/styles/widgets.css';
+@import '../../../src/styles/task-editor.css';
+@import '../../../src/styles/utilities.css';

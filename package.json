@@ -1,0 +1,72 @@
+{
+  "name": "ganttra",
+  "version": "0.1.0",
+  "description": "Gantt project planning in Obsidian over plain Markdown notes.",
+  "repository": "github:Soren-ac/Ganttra",
+  "type": "module",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT",
+  "imports": {
+    "#main": "./src/main.ts",
+    "#store": "./src/store/index.ts",
+    "#store/*": "./src/store/*.ts",
+    "#ui/*": "./src/ui/*.ts",
+    "#modals/*": "./src/modals/*.ts",
+    "#test/*": "./test/*.ts"
+  },
+  "scripts": {
+    "dev": "run-p dev:js dev:css",
+    "dev:js": "pnpm build:viewer && tsdown --watch",
+    "dev:css": "node scripts/build-styles.mjs --watch",
+    "build": "run-p build:js build:css",
+    "build:js": "pnpm build:viewer && PRODUCTION=1 tsdown",
+    "build:css": "PRODUCTION=1 node scripts/build-styles.mjs",
+    "check": "run-p check:**",
+    "check:code": "oxlint ./src ./packages ./test",
+    "check:format": "oxfmt --check ./src ./packages ./test",
+    "check:submission": "eslint --max-warnings 0 src/ packages/",
+    "check:types": "tsc -noEmit -skipLibCheck",
+    "fix": "run-p fix:**",
+    "fix:code": "oxlint --fix ./src ./packages ./test",
+    "fix:format": "oxfmt ./src ./packages ./test",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "build:viewer": "node scripts/build-viewer.mjs",
+    "build:packages": "pnpm --filter @ganttra/core --filter @ganttra/api --filter @ganttra/viewer build"
+  },
+  "devDependencies": {
+    "@2bad/axiom": "2.1.0",
+    "@2bad/tsconfig": "4.0.0",
+    "@arethetypeswrong/cli": "0.18.5",
+    "@ganttra/api": "workspace:*",
+    "@ganttra/core": "workspace:*",
+    "@ganttra/ui": "workspace:*",
+    "@types/node": "26.6.5",
+    "@typescript-eslint/parser": "8.71.1",
+    "@vitest/coverage-v8": "5.0.3",
+    "eslint": "10.12.0",
+    "eslint-plugin-obsidianmd": "0.4.2",
+    "happy-dom": "20.14.6",
+    "lightningcss": "1.33.0",
+    "monkey-around": "3.0.0",
+    "npm-run-all2": "9.0.3",
+    "obsidian": "1.13.1",
+    "oxfmt": "0.72.0",
+    "oxlint": "1.87.0",
+    "publint": "0.3.25",
+    "tsdown": "0.23.0",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3",
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "volta": {
+    "node": "24.15.0",
+    "pnpm": "11.5.3"
+  },
+  "packageManager": "pnpm@11.5.3"
+}

@@ -1,0 +1,34 @@
+{
+  "name": "@ganttra/viewer",
+  "version": "0.1.0",
+  "description": "The Ganttra snapshot viewer as hashed static assets, for hosting published project views",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Soren-ac/Ganttra.git",
+    "directory": "packages/viewer"
+  },
+  "files": [
+    "dist/assets",
+    "dist/manifest.json"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/main.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      "./manifest.json": "./dist/manifest.json",
+      "./assets/*": "./dist/assets/*"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-viewer.mjs"
+  },
+  "devDependencies": {
+    "@ganttra/api": "workspace:*",
+    "@ganttra/core": "workspace:*",
+    "@ganttra/ui": "workspace:*"
+  }
+}

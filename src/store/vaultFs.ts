@@ -1,0 +1,242 @@
+import type { App, TAbstractFile } from 'obsidian'
+import { TFile, TFolder, normalizePath } from 'obsidian'
+import { sanitizeFileName } from '@ganttra/core'
+
+/** A project owns a folder named after it, holding its note and its `_tasks/`. */
+export function projectFilePath(projectTitle: string, folder: string): string {
+  const name = sanitizeFileName(projectTitle)
+  return normalizePath(`${folder}/${name}/${name}.md`)
+}
+
+/** Where a new project goes: inside its parent's folder, or the projects folder for a root. */
+export function newProjectFolder(app: App, projectsFolder: string, parentPath: string | undefined): string {
+  if (!parentPath) return projectsFolder || app.vault.getName()
+  return projectFolderOf(app, parentPath) ?? folderOf(parentPath)
+}
+
+/** The task storage folder inside a project's own folder. */
+export const TASK_FOLDER_NAME = '_tasks'
+
+/** The linked document storage folder inside a project's own folder. */
+export const DOCS_FOLDER_NAME = '_docs'
+
+/** The folder holding a path, empty for anything at the vault root. */
+export function folderOf(path: string): string {
+  const at = path.lastIndexOf('/')
+  return at === -1 ? '' : path.slice(0, at)
+}
+
+function nameOf(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/, '')
+}
+
+/**
+ * The folder a project owns, holding its note and its `_tasks/`. A project note named
+ * after its folder owns it; so does one whose folder nobody else claims and which already
+ * holds task storage, which is what a note renamed on its own looks like. Null for a
+ * legacy project sitting beside a `<name>_tasks` folder.
+ */
+export function projectFolderOf(app: App, projectPath: string): string | null {
+  const dir = folderOf(projectPath)
+  if (!dir) return null
+  const folderName = nameOf(dir)
+  if (folderName === nameOf(projectPath)) return dir
+  if (app.vault.getAbstractFileByPath(`${dir}/${folderName}.md`) instanceof TFile) return null
+  return app.vault.getAbstractFileByPath(`${dir}/${TASK_FOLDER_NAME}`) instanceof TFolder ? dir : null
+}
+
+/** Where a project's task notes live, in either layout. */
+export function projectTaskFolder(app: App, projectPath: string): string {
+  const own = projectFolderOf(app, projectPath)
+  if (own) return normalizePath(`${own}/${TASK_FOLDER_NAME}`)
+  return normalizePath(projectPath.replace(/\.md$/, '_tasks'))
+}
+
+/** Where newly created task-related documents live inside the project folder. */
+export function projectDocsFolder(app: App, projectPath: string): string {
+  const own = projectFolderOf(app, projectPath)
+  if (own) return normalizePath(`${own}/${DOCS_FOLDER_NAME}`)
+  const parentDir = folderOf(projectPath)
+  return normalizePath(parentDir ? `${parentDir}/${DOCS_FOLDER_NAME}` : DOCS_FOLDER_NAME)
+}
+
+/**
+ * Keeps a task's attachment folder with its note across renames and archiving. A no-op
+ * when there is no such folder or the destination is taken; returns null when nothing moved.
+ */
+export async function moveTaskAttachmentFolder(
+  app: App,
+  oldTaskFilePath: string,
+  newTaskFilePath: string
+): Promise<{ from: string; to: string } | null> {
+  const from = normalizePath(oldTaskFilePath.replace(/\.md$/, ''))
+  const to = normalizePath(newTaskFilePath.replace(/\.md$/, ''))
+  if (from === to) return null
+  const folder = app.vault.getAbstractFileByPath(from)
+  if (!(folder instanceof TFolder)) return null
+  if (app.vault.getAbstractFileByPath(to)) return null
+  await app.vault.rename(folder, to)
+  return { from, to }
+}
+
+/**
+ * Keeps a renamed project note attached to its tasks. A note renamed inside the folder it
+ * owns takes the folder with it, so the pair keeps matching; a note moved anywhere else
+ * takes its task folder along as a sibling. Returns where the note ended up.
+ */
+export async function keepProjectStorageWithNote(
+  app: App,
+  oldProjectPath: string,
+  newProjectPath: string,
+  markSelfWrite: (path: string) => void
+): Promise<string> {
+  const oldDir = folderOf(oldProjectPath)
+  const stayed = folderOf(newProjectPath) === oldDir
+  if (oldDir && stayed) {
+    if (nameOf(oldDir) === nameOf(oldProjectPath)) {
+      const target = normalizePath(`${folderOf(oldDir)}/${nameOf(newProjectPath)}`)
+      const folder = app.vault.getAbstractFileByPath(oldDir)
+      if (!(folder instanceof TFolder) || app.vault.getAbstractFileByPath(target)) return newProjectPath
+      markSelfWrite(oldDir)
+      markSelfWrite(target)
+      await app.vault.rename(folder, target)
+      return normalizePath(`${target}/${nameOf(newProjectPath)}.md`)
+    }
+    // Storage already sits in the folder the note stayed in; the new name changes nothing.
+    if (app.vault.getAbstractFileByPath(`${oldDir}/${TASK_FOLDER_NAME}`) instanceof TFolder) return newProjectPath
+  }
+
+  const from = normalizePath(projectTaskFolder(app, oldProjectPath))
+  const to = normalizePath(newProjectPath.replace(/\.md$/, '') + '_tasks')
+  const folder = app.vault.getAbstractFileByPath(from)
+  if (from !== to && folder instanceof TFolder && !app.vault.getAbstractFileByPath(to)) {
+    markSelfWrite(from)
+    markSelfWrite(to)
+    await app.vault.rename(folder, to)
+  }
+  return newProjectPath
+}
+
+/**
+ * The project a task note belongs to, from its path alone: tasks live in the project
+ * folder's `_tasks/`, or beside a legacy project in `<project>_tasks/`, archived ones a
+ * level deeper in `Archive/`. Null for any path outside that layout.
+ */
+export function projectPathForTaskPath(taskPath: string): string | null {
+  const parts = normalizePath(taskPath).split('/')
+  parts.pop()
+  if (parts[parts.length - 1] === 'Archive') parts.pop()
+  if (parts[parts.length - 1] === TASK_FOLDER_NAME) {
+    parts.pop()
+    const folder = parts.join('/')
+    return folder ? `${folder}/${parts[parts.length - 1]}.md` : null
+  }
+  const folder = parts.join('/')
+  if (!folder.endsWith('_tasks')) return null
+  return folder.slice(0, -'_tasks'.length) + '.md'
+}
+
+/**
+ * Resolves a frontmatter link to a vault path, accepting a bare name as a linkpath too.
+ * A wikilink so Obsidian updates it on rename and shows the edge in the graph; undefined
+ * when it points nowhere.
+ */
+export function resolveVaultLink(app: App, raw: unknown, sourcePath: string): string | undefined {
+  return resolveVaultLinkFile(app, raw, sourcePath)?.path ?? undefined
+}
+
+/** Resolves a frontmatter wikilink or bare name to its target TFile, or null when missing. */
+export function resolveVaultLinkFile(app: App, raw: unknown, sourcePath: string): TFile | null {
+  if (typeof raw !== 'string') return null
+  const inner = /^\[\[(.+?)\]\]$/.exec(raw.trim())?.[1] ?? raw.trim()
+  const linkpath = inner.split('|')[0].trim()
+  if (!linkpath) return null
+  return app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath) ?? null
+}
+
+/** Builds an abbreviated Obsidian wikilink from `sourcePath` to `file`. */
+export function fileToWikilink(app: App, file: TFile, sourcePath: string): string {
+  const linktext = app.metadataCache.fileToLinktext(file, sourcePath)
+  return linktext === file.basename ? `[[${linktext}]]` : `[[${linktext}|${file.basename}]]`
+}
+
+/**
+ * Creates a Markdown document inside `<project>/_docs/` with frontmatter linking back
+ * to the project and task, choosing a collision-free filename.
+ */
+export async function createTaskDocNote(
+  app: App,
+  project: { title: string; filePath: string },
+  task: { id: string; title: string; filePath?: string },
+  docTitle: string,
+  createdDate: string
+): Promise<TFile> {
+  const docsDir = projectDocsFolder(app, project.filePath)
+  await ensureFolder(app, docsDir)
+
+  const base = sanitizeFileName(docTitle) || 'Untitled'
+  let targetPath = normalizePath(`${docsDir}/${base}.md`)
+  let counter = 2
+  while (findIgnoringCase(app, targetPath)) {
+    targetPath = normalizePath(`${docsDir}/${base} ${counter}.md`)
+    counter += 1
+  }
+
+  const projectFile = app.vault.getFileByPath(project.filePath)
+  const taskFile = task.filePath ? app.vault.getFileByPath(task.filePath) : null
+  const projectRef = projectFile ? fileToWikilink(app, projectFile, targetPath) : project.title
+  const taskRef = taskFile ? fileToWikilink(app, taskFile, targetPath) : task.title
+
+  const content = [
+    '---',
+    `project: ${JSON.stringify(projectRef)}`,
+    `task: ${JSON.stringify(taskRef)}`,
+    `task_id: ${JSON.stringify(task.id)}`,
+    `created: ${createdDate}`,
+    '---',
+    '',
+    `# ${docTitle}`,
+    '',
+    ''
+  ].join('\n')
+
+  return app.vault.create(targetPath, content)
+}
+
+/**
+ * The note or folder a write to `path` would reach, which on macOS and Windows includes one
+ * whose name differs only in case and which `getAbstractFileByPath` misses. Resolved a
+ * segment at a time, since a parent folder can differ in case too.
+ */
+export function findIgnoringCase(app: App, path: string): TAbstractFile | null {
+  const normalized = normalizePath(path)
+  const exact = app.vault.getAbstractFileByPath(normalized)
+  if (exact) return exact
+  let current: TAbstractFile | null = app.vault.getRoot()
+  for (const segment of normalized.split('/')) {
+    if (!(current instanceof TFolder)) return null
+    const lower = segment.toLowerCase()
+    current = current.children.find((child) => child.name.toLowerCase() === lower) ?? null
+  }
+  return current
+}
+
+/**
+ * `getAbstractFileByPath` is case-sensitive while macOS and Windows filesystems are not,
+ * so a settings value of `projects` misses an existing `Projects/` and `createFolder` then
+ * throws "Folder already exists". Swallowing that also covers concurrent callers racing.
+ */
+export async function ensureFolder(app: App, folderPath: string): Promise<void> {
+  const normalized = normalizePath(folderPath)
+  if (app.vault.getAbstractFileByPath(normalized) instanceof TFolder) return
+  try {
+    await app.vault.createFolder(normalized)
+  } catch (e) {
+    if (!isAlreadyExistsError(e)) throw e
+  }
+}
+
+function isAlreadyExistsError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e)
+  return /already exists/i.test(msg)
+}
