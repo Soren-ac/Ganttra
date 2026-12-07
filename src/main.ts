@@ -27,6 +27,7 @@ import { safeAsync } from '@ganttra/ui'
 import { around } from 'monkey-around'
 import { installObsidianPlatform } from './platform'
 import { PMSettingTab } from './settings'
+import { GANTTRA_ICON_ID, registerGanttraIcon } from '#ui/brandIcon'
 import { ProjectView, PM_PROJECT_VIEW_TYPE } from './views/ProjectView'
 import { PMViewRouter } from './views/PMViewRouter'
 import { openProjectCreate, openProjectPicker, openTaskPicker, openImportModal } from './ui/ModalFactory'
@@ -112,7 +113,8 @@ export default class PMPlugin extends Plugin {
       })
     )
 
-    this.addRibbonIcon('chart-gantt', t('ribbon.openProjects'), async () => {
+    registerGanttraIcon()
+    this.addRibbonIcon(GANTTRA_ICON_ID, t('ribbon.openProjects'), async () => {
       await this.router.openStudio()
     })
 

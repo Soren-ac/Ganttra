@@ -19,6 +19,7 @@ import {
   importTaskNotesPalettes,
   isTaskNotesInstalled
 } from './integrations/tasknotes'
+import { GANTTRA_ICON_ID } from './ui/brandIcon'
 import { renderPaletteFields, renderStatusDoneToggle } from './ui/PaletteListEditor'
 import { renderPersonPicker } from './ui/PersonPicker'
 import { generateToken } from './api/LocalApiServer'
@@ -34,7 +35,7 @@ export class PMSettingTab extends PluginSettingTab {
   constructor(app: App, plugin: PMPlugin) {
     super(app, plugin)
     this.plugin = plugin
-    this.icon = 'chart-gantt'
+    this.icon = GANTTRA_ICON_ID
     this.rebuildIndex = debounce(() => this.plugin.index.build(), 500)
   }
 

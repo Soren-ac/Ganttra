@@ -1,4 +1,4 @@
-<img src="assets/logo-mark.png" alt="Ganttra logo" width="112">
+<img src="assets/ganttra-logo.svg" alt="Ganttra logo" width="112">
 
 # Ganttra
 
@@ -16,7 +16,7 @@ Gantt project planning for Obsidian. Ganttra stores projects and tasks as Markdo
 
 ## Install
 
-Ganttra requires Obsidian 1.13 or later. Download `main.js`, `manifest.json`, and `styles.css` from the [latest GitHub release](https://github.com/Soren-ac/Ganttra/releases/latest) and place the files in `<vault>/.obsidian/plugins/ganttra/`. Reload Obsidian, enable **Ganttra** under **Settings → Community plugins**, and open it from the Gantt icon in the ribbon.
+Ganttra requires Obsidian 1.13 or later. Download `main.js`, `manifest.json`, and `styles.css` from the [latest GitHub release](https://github.com/Soren-ac/Ganttra/releases/latest) and place the files in `<vault>/.obsidian/plugins/ganttra/`. Reload Obsidian, enable **Ganttra** under **Settings → Community plugins**, and open it from the crystal icon in the ribbon.
 
 ### Build from source
 

@@ -1,4 +1,4 @@
-<img src="assets/logo-mark.png" alt="Ganttra 徽标" width="112">
+<img src="assets/ganttra-logo.svg" alt="Ganttra 徽标" width="112">
 
 # Ganttra
 
@@ -16,7 +16,7 @@ Ganttra 是 Obsidian 的甘特图项目规划插件。项目和任务以 Markdow
 
 ## 安装
 
-Ganttra 需要 Obsidian 1.13 或更新版本。从 [GitHub 最新版本](https://github.com/Soren-ac/Ganttra/releases/latest)下载 `main.js`、`manifest.json` 和 `styles.css`，放入 `<vault>/.obsidian/plugins/ganttra/`。重新加载 Obsidian，在 **设置 → 第三方插件** 中启用 **Ganttra**，然后点击左侧栏的甘特图图标。
+Ganttra 需要 Obsidian 1.13 或更新版本。从 [GitHub 最新版本](https://github.com/Soren-ac/Ganttra/releases/latest)下载 `main.js`、`manifest.json` 和 `styles.css`，放入 `<vault>/.obsidian/plugins/ganttra/`。重新加载 Obsidian，在 **设置 → 第三方插件** 中启用 **Ganttra**，然后点击左侧栏的晶体图标。
 
 ### 从源码构建
 

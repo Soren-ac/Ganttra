@@ -1,5 +1,6 @@
 import { ItemView, Menu, Scope, WorkspaceLeaf, setIcon } from 'obsidian'
 import type PMPlugin from '#main'
+import { GANTTRA_ICON_ID } from '#ui/brandIcon'
 import { addTabPageItems, refreshTabTitle } from '#ui/tab'
 import {
   type FilterState,
@@ -106,7 +107,7 @@ export class ProjectView extends ItemView {
   }
 
   getIcon(): string {
-    return 'chart-gantt'
+    return GANTTRA_ICON_ID
   }
 
   exportState(): ExportViewState {
@@ -308,7 +309,7 @@ export class ProjectView extends ItemView {
     this.emptyEl.empty()
     this.emptyEl.removeClass('pm-hidden')
     const iconBox = this.emptyEl.createDiv('pm-empty-icon')
-    setIcon(iconBox, 'chart-gantt')
+    setIcon(iconBox, GANTTRA_ICON_ID)
     this.emptyEl.createEl('h2', { text: t('studio.emptyTitle'), cls: 'pm-studio-empty-title' })
     this.emptyEl.createEl('p', { text: t('studio.emptyDesc'), cls: 'pm-studio-empty-desc' })
     const btn = this.emptyEl.createEl('button', {

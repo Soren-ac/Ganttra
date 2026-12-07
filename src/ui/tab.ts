@@ -2,6 +2,7 @@ import type { Menu, WorkspaceLeaf } from 'obsidian'
 import type PMPlugin from '#main'
 import { t } from '@ganttra/core'
 import { safeAsync } from '@ganttra/ui'
+import { GANTTRA_ICON_ID } from '#ui/brandIcon'
 
 /** A page of one note that a tab's "More options" menu can open in the same tab. */
 export type TabPage = 'tasks' | 'edit' | 'note'
@@ -17,7 +18,7 @@ export function addTabPageItems(
   const items: Record<TabPage, { title: string; icon: string; open: () => Promise<void> }> = {
     tasks: {
       title: t('views.gantt'),
-      icon: 'chart-gantt',
+      icon: GANTTRA_ICON_ID,
       open: () => plugin.router.openScope({ kind: 'project', path }, leaf)
     },
     edit: { title: t('project.edit'), icon: 'settings', open: () => plugin.router.openProjectEdit(path, leaf) },
