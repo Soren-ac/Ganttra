@@ -63,6 +63,7 @@ export class TaskInspectorDrawer {
   private project: Project | null = null
   private taskId: string | null = null
   private requestSeq = 0
+  private drawerCleanupFns: (() => void)[] = []
 
   constructor(
     parentEl: HTMLElement,
@@ -110,7 +111,13 @@ export class TaskInspectorDrawer {
     this.paint(project, fresh)
   }
 
+  private clearDrawerCleanup(): void {
+    for (const fn of this.drawerCleanupFns) fn()
+    this.drawerCleanupFns = []
+  }
+
   close(silent = false): void {
+    this.clearDrawerCleanup()
     this.requestSeq++
     this.taskId = null
     this.project = null
@@ -119,6 +126,7 @@ export class TaskInspectorDrawer {
   }
 
   private paint(project: Project, task: Task): void {
+    this.clearDrawerCleanup()
     const config: ResolvedProjectConfig = this.plugin.store.configFor(project)
     const statusCfg = config.statuses.find((s) => s.id === task.status)
     const priorityCfg = config.priorities.find((p) => p.id === task.priority)
@@ -226,8 +234,10 @@ export class TaskInspectorDrawer {
       attr: { min: '0', max: '100', step: '5', value: String(task.progress) }
     })
     slider.value = String(task.progress)
+    slider.style.setProperty('--pm-slider-pct', `${task.progress}%`)
     slider.addEventListener('input', () => {
       progVal.setText(`${slider.value}%`)
+      slider.style.setProperty('--pm-slider-pct', `${slider.value}%`)
     })
     slider.addEventListener(
       'change',
@@ -247,8 +257,8 @@ export class TaskInspectorDrawer {
     // Subtasks checklist + inline add
     this.paintSubtasksSection(body, project, task, config)
 
-    // Dependencies (always visible with add prerequisite dropdown)
-    this.paintDependenciesSection(body, project, task)
+    // Dependencies (always visible with unified custom prerequisite dropdown)
+    this.paintDependenciesSection(body, project, task, config)
 
     // Recurrence
     this.paintRecurrenceSection(body, project, task)
@@ -530,7 +540,12 @@ export class TaskInspectorDrawer {
     )
   }
 
-  private paintDependenciesSection(body: HTMLElement, project: Project, task: Task): void {
+  private paintDependenciesSection(
+    body: HTMLElement,
+    project: Project,
+    task: Task,
+    config: ResolvedProjectConfig
+  ): void {
     const depSec = body.createDiv('pm-inspector-sec')
     depSec.createDiv({ cls: 'pm-inspector-label', text: t('studio.inspectorDependencies') })
     if (task.dependencies.length) {
@@ -560,23 +575,73 @@ export class TaskInspectorDrawer {
       .map((f) => f.task)
       .filter((tItem) => tItem.id !== task.id && !task.dependencies.includes(tItem.id))
     if (candidates.length) {
-      const select = depSec.createEl('select', { cls: 'pm-inspector-select' })
-      select.createEl('option', { value: '', text: t('studio.inspectorAddDependency') })
-      for (const cand of candidates) {
-        select.createEl('option', { value: cand.id, text: cand.title })
+      const dropdown = depSec.createDiv('pm-inspector-dropdown')
+      const trigger = dropdown.createEl('button', {
+        cls: 'pm-inspector-dropdown-trigger',
+        attr: { type: 'button', 'aria-expanded': 'false' }
+      })
+      trigger.createSpan({
+        cls: 'pm-inspector-dropdown-placeholder',
+        text: t('studio.inspectorAddDependency')
+      })
+      const chevron = trigger.createSpan('pm-inspector-dropdown-chevron')
+      setIcon(chevron, 'chevron-down')
+
+      const menu = dropdown.createDiv('pm-inspector-dropdown-menu pm-hidden')
+      const closeMenu = () => {
+        menu.addClass('pm-hidden')
+        dropdown.removeClass('is-open')
+        trigger.setAttribute('aria-expanded', 'false')
       }
-      select.addEventListener(
-        'change',
-        safeAsync(async () => {
-          const depId = select.value
-          if (!depId) return
-          await this.plugin.store.updateTask(project, task.id, {
-            dependencies: [...task.dependencies, depId]
-          })
-          await this.plugin.store.scheduleAfterChange(project, task.id)
-          await this.callbacks.onRefresh()
+
+      for (const cand of candidates) {
+        const item = menu.createEl('button', {
+          cls: 'pm-inspector-dropdown-item',
+          attr: { type: 'button' }
         })
-      )
+        const stColor = config.statuses.find((s) => s.id === cand.status)?.color ?? 'var(--text-muted)'
+        item.createSpan('pm-inspector-dropdown-dot').style.setProperty('--pm-pill-color', stColor)
+        item.createSpan({ cls: 'pm-inspector-dropdown-title', text: cand.title })
+        const dateStr = cand.due || cand.start
+        if (dateStr) {
+          item.createSpan({ cls: 'pm-inspector-dropdown-meta', text: dateStr.slice(5) })
+        }
+        item.addEventListener(
+          'click',
+          safeAsync(async () => {
+            closeMenu()
+            await this.plugin.store.updateTask(project, task.id, {
+              dependencies: [...task.dependencies, cand.id]
+            })
+            await this.plugin.store.scheduleAfterChange(project, task.id)
+            await this.callbacks.onRefresh()
+          })
+        )
+      }
+
+      trigger.addEventListener('click', (e: MouseEvent) => {
+        e.stopPropagation()
+        const opening = menu.hasClass('pm-hidden')
+        menu.toggleClass('pm-hidden', !opening)
+        dropdown.toggleClass('is-open', opening)
+        trigger.setAttribute('aria-expanded', String(opening))
+      })
+
+      const onDocDown = (e: MouseEvent) => {
+        if (e.target instanceof Node && !dropdown.contains(e.target)) closeMenu()
+      }
+      const onDocKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && !menu.hasClass('pm-hidden')) {
+          e.stopPropagation()
+          closeMenu()
+        }
+      }
+      activeDocument.addEventListener('mousedown', onDocDown)
+      activeDocument.addEventListener('keydown', onDocKey)
+      this.drawerCleanupFns.push(() => {
+        activeDocument.removeEventListener('mousedown', onDocDown)
+        activeDocument.removeEventListener('keydown', onDocKey)
+      })
     }
   }
 

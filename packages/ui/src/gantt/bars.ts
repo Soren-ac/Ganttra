@@ -134,7 +134,8 @@ export function rollupTaskSpan(task: Task): RollupSpan | null {
 
 /**
  * The bar itself: fill, progress, recurrence mark, label, the `aside` text past its end,
- * and tooltip. Parent tasks with subtasks render as sleek summary rollup bracket bars.
+ * and tooltip. Parent tasks with subtasks render at full bar height using rolled-up span
+ * and progress, plus an elevated bottom accent rail.
  */
 export function drawTaskBar(
   g: SVGGElement,
@@ -145,8 +146,8 @@ export function drawTaskBar(
   color: string,
   aside = ''
 ): DrawnBar | null {
-  const isSummary = task.subtasks.length > 0
-  const rollup = isSummary ? rollupTaskSpan(task) : null
+  const isParent = task.subtasks.length > 0
+  const rollup = isParent ? rollupTaskSpan(task) : null
   const startDate = rollup ? rollup.start : parsePlainDate(task.start)
   const endDate = rollup ? rollup.due : parsePlainDate(task.due)
   // A task due on E occupies day E, so the bar's right edge sits at the start of E+1.
@@ -156,15 +157,15 @@ export function drawTaskBar(
   const effectiveProgress = rollup ? rollup.progress : task.progress
 
   const rowTop = HEADER_HEIGHT + row * ROW_HEIGHT
-  const y = isSummary ? rowTop + 14 : rowTop + BAR_PADDING
-  const height = isSummary ? 10 : ROW_HEIGHT - BAR_PADDING * 2
-  const radius = isSummary ? 4 : BAR_BORDER_RADIUS
+  const y = rowTop + BAR_PADDING
+  const height = ROW_HEIGHT - BAR_PADDING * 2
+  const radius = BAR_BORDER_RADIUS
   const x = Math.max(0, dateToX(canvas.cfg, effectiveStart))
   const xEnd = Math.min(canvas.cfg.totalWidth, dateToX(canvas.cfg, effectiveEnd))
   const width = Math.max(8, xEnd - x)
 
   const barGroup = svgEl('g', {
-    class: isSummary ? 'pm-gantt-bar-group pm-gantt-bar-group--summary' : 'pm-gantt-bar-group'
+    class: isParent ? 'pm-gantt-bar-group pm-gantt-bar-group--parent' : 'pm-gantt-bar-group'
   })
   g.appendChild(barGroup)
 
@@ -178,9 +179,9 @@ export function drawTaskBar(
     fill: color,
     stroke: color,
     'stroke-width': 1,
-    'stroke-opacity': 0.5,
-    opacity: 0.4,
-    class: isSummary ? 'pm-gantt-bar pm-gantt-summary-bar' : 'pm-gantt-bar'
+    'stroke-opacity': 0.55,
+    opacity: 0.42,
+    class: isParent ? 'pm-gantt-bar pm-gantt-bar--parent' : 'pm-gantt-bar'
   })
   barGroup.appendChild(rect)
 
@@ -195,29 +196,12 @@ export function drawTaskBar(
         ry: radius,
         fill: color,
         opacity: 0.92,
-        class: isSummary ? 'pm-gantt-bar-progress pm-gantt-summary-progress' : 'pm-gantt-bar-progress'
+        class: isParent ? 'pm-gantt-bar-progress pm-gantt-bar-progress--parent' : 'pm-gantt-bar-progress'
       })
     )
   }
 
-  if (isSummary) {
-    const capH = 6
-    const capW = 6
-    barGroup.appendChild(
-      svgEl('polygon', {
-        points: `${x},${y + height - 2} ${x + capW},${y + height - 2} ${x},${y + height + capH}`,
-        fill: color,
-        class: 'pm-gantt-summary-cap'
-      })
-    )
-    barGroup.appendChild(
-      svgEl('polygon', {
-        points: `${x + width - capW},${y + height - 2} ${x + width},${y + height - 2} ${x + width},${y + height + capH}`,
-        fill: color,
-        class: 'pm-gantt-summary-cap'
-      })
-    )
-  } else if (width > 20) {
+  if (width > 20) {
     barGroup.appendChild(
       svgEl('line', {
         x1: x + 6,
@@ -229,9 +213,24 @@ export function drawTaskBar(
     )
   }
 
-  let asideX = x + width + 6
+  if (isParent && width > 24) {
+    barGroup.appendChild(
+      svgEl('rect', {
+        x: x + 4,
+        y: y + height - 2,
+        width: Math.max(4, width - 8),
+        height: 2,
+        rx: 1,
+        ry: 1,
+        fill: color,
+        class: 'pm-gantt-parent-rail'
+      })
+    )
+  }
+
+  let asideX = x + width + 8
   if (task.recurrence) {
-    const icon = svgEl('text', { x: x + width + 4, y: y + height / 2 + 5, class: 'pm-gantt-bar-icon' })
+    const icon = svgEl('text', { x: x + width + 6, y: y + height / 2, class: 'pm-gantt-bar-icon' })
     icon.textContent = t('chip.recurring')
     barGroup.appendChild(icon)
     asideX += 20
@@ -240,19 +239,12 @@ export function drawTaskBar(
     const text = svgEl('text', { x: asideX, y: y + height / 2, class: 'pm-gantt-bar-aside' })
     text.textContent = aside
     barGroup.appendChild(text)
-  } else if (isSummary) {
-    const summaryText = truncateBarLabel(task.title, 200)
-    if (summaryText) {
-      const text = svgEl('text', { x: asideX, y: y + height / 2, class: 'pm-gantt-summary-label' })
-      text.textContent = summaryText
-      barGroup.appendChild(text)
-    }
   }
 
-  if (!isSummary && width > 55) {
-    const text = truncateBarLabel(task.title, width - 16)
+  if (width > 55) {
+    const text = truncateBarLabel(task.title, width - 18)
     if (text) {
-      const label = svgEl('text', { x: x + 8, y: y + height / 2 + 4, class: 'pm-gantt-bar-label' })
+      const label = svgEl('text', { x: x + 10, y: y + height / 2, class: 'pm-gantt-bar-label' })
       label.textContent = text
       barGroup.appendChild(label)
     }
@@ -264,7 +256,7 @@ export function drawTaskBar(
     task.title,
     `${statusConfig?.label ?? task.status} · ${task.priority}`,
     `${t('gantt.tooltipStart', { date: task.start || '—' })}  ${t('gantt.tooltipDue', { date: task.due || '—' })}`,
-    t('gantt.tooltipProgress', { percent: task.progress })
+    t('gantt.tooltipProgress', { percent: effectiveProgress })
   ]
   if (task.assignees.length) {
     lines.push(t('gantt.tooltipAssignees', { names: task.assignees.map(displayName).join(', ') }))

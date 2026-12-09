@@ -59,7 +59,12 @@ function visibleTasks(model: ViewModel): Task[] {
 
 function renderLabel(container: HTMLElement, model: ViewModel, task: Task, depth: number): void {
   const el = container.createDiv('pm-gantt-label-row')
-  el.setCssStyles({ height: `${ROW_HEIGHT}px`, paddingLeft: `${depth * 18 + 8}px` })
+  el.setCssStyles({ height: `${ROW_HEIGHT}px`, paddingLeft: `${depth * 18 + 10}px` })
+  if (task.subtasks.length > 0) el.addClass('pm-gantt-label-row--parent')
+  if (depth > 0) {
+    el.addClass('pm-gantt-label-row--child')
+    el.style.setProperty('--pm-depth', String(depth))
+  }
   el.dataset.taskId = task.id
   el.createSpan({ cls: 'pm-gantt-label-spacer' })
   renderStatusDot(el, task.status, mergedConfig(model).statuses, 'pm-gantt-label-dot')

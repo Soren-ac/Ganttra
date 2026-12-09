@@ -30,6 +30,18 @@ export function renderTimelineHeader(ctx: GanttCanvas): void {
   else if (granularity === 'quarter') renderQuarterHeader(g, ctx)
   else renderYearHeader(g, ctx)
 
+  if (granularity !== 'year') {
+    g.appendChild(
+      svgEl('line', {
+        x1: 0,
+        y1: 24,
+        x2: ctx.cfg.totalWidth,
+        y2: 24,
+        class: 'pm-gantt-header-divider'
+      })
+    )
+  }
+
   ctx.headerSvgEl.appendChild(g)
 }
 

@@ -83,22 +83,24 @@
 .theme-dark .pm-gantt-drag-pill {
   /* 3-tier surface elevation (Dark: raised cards lift above both canvas & recessed tracks, including Minimal Dark) */
   --pm-surface-canvas: var(--background-primary);
-  --pm-surface-subtle: color-mix(in srgb, var(--background-secondary) 55%, var(--background-primary));
-  --pm-surface-sunken: color-mix(in srgb, var(--background-primary) 55%, var(--background-secondary));
-  --pm-surface-raised: color-mix(in srgb, var(--background-primary) 92%, var(--text-normal) 8%);
-  --pm-surface-overlay: color-mix(in srgb, var(--background-primary) 90%, var(--text-normal) 10%);
+  --pm-surface-subtle: color-mix(in srgb, var(--background-secondary) 52%, var(--background-primary));
+  --pm-surface-sunken: color-mix(in srgb, var(--background-primary) 58%, var(--background-secondary));
+  --pm-surface-raised: color-mix(in srgb, var(--background-primary) 88%, var(--text-normal) 12%);
+  --pm-surface-overlay: color-mix(in srgb, var(--background-primary) 86%, var(--text-normal) 14%);
 
-  --pm-ghost-border: rgba(255, 255, 255, 0.08);
+  --pm-border-subtle: rgba(255, 255, 255, 0.075);
+  --pm-ghost-border: rgba(255, 255, 255, 0.09);
   --pm-shadow-ambient: rgba(0, 0, 0, 0.28);
-  --pm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --pm-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.24), 0 0 0 1px var(--pm-ghost-border);
+  --pm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.34);
+  --pm-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.26), 0 0 0 1px var(--pm-ghost-border);
   --pm-shadow-card-hover: 0 6px 16px -4px rgba(0, 0, 0, 0.44), 0 0 0 1px var(--pm-border-strong);
-  --pm-shadow-popover: 0 14px 36px -4px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.32);
+  --pm-shadow-popover:
+    0 18px 42px -6px rgba(0, 0, 0, 0.62), 0 4px 12px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --pm-shadow-fab: 0 8px 22px -2px rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.32);
 
-  --pm-gantt-band-odd: rgba(255, 255, 255, 0.025);
-  --pm-gantt-weekend: rgba(255, 255, 255, 0.025);
-  --pm-gantt-weekend-header: rgba(255, 255, 255, 0.045);
+  --pm-gantt-band-odd: rgba(255, 255, 255, 0.018);
+  --pm-gantt-weekend: rgba(255, 255, 255, 0.022);
+  --pm-gantt-weekend-header: rgba(255, 255, 255, 0.04);
 }
 
 .pm-root {

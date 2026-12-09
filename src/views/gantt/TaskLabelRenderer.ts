@@ -76,7 +76,7 @@ function openInlineSubtask(
 
   const row = createDiv('pm-gantt-label-row pm-gantt-inline-subtask')
   row.style.height = `${ROW_HEIGHT}px`
-  row.style.paddingLeft = `${(depth + 1) * 18 + 26}px`
+  row.style.paddingLeft = `${(depth + 1) * 18 + 34}px`
   afterRow.insertAdjacentElement('afterend', row)
 
   const input = row.createEl('input', {
@@ -124,8 +124,13 @@ export function renderTaskLabel(
   if (!project) return
   const el = container.createDiv('pm-gantt-label-row')
   if (ctx.selectedTaskId === task.id) el.addClass('pm-gantt-label-row--selected')
+  if (task.subtasks.length > 0) el.addClass('pm-gantt-label-row--parent')
+  if (depth > 0) {
+    el.addClass('pm-gantt-label-row--child')
+    el.style.setProperty('--pm-depth', String(depth))
+  }
   el.style.height = `${ROW_HEIGHT}px`
-  el.style.paddingLeft = `${depth * 18 + 8}px`
+  el.style.paddingLeft = `${depth * 18 + 10}px`
   el.dataset.taskId = task.id
 
   el.draggable = true

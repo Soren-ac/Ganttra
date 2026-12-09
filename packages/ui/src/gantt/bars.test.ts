@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATUSES, makeTask } from '@ganttra/core'
 import { svgEl } from '#dom'
-import { buildTimelineConfig } from './TimelineConfig'
-import { drawMilestoneLabels, rollupTaskSpan, truncateBarLabel } from './bars'
+import { BAR_PADDING, ROW_HEIGHT, buildTimelineConfig } from './TimelineConfig'
+import { drawMilestoneLabels, drawTaskBar, rollupTaskSpan, truncateBarLabel } from './bars'
 
 describe('truncateBarLabel', () => {
   it('keeps short Latin and CJK titles intact when width suffices', () => {
@@ -34,6 +34,37 @@ describe('rollupTaskSpan', () => {
     expect(span?.start.toString()).toBe('2026-12-01')
     expect(span?.due.toString()).toBe('2026-12-14')
     expect(span?.progress).toBe(75)
+  })
+})
+
+describe('drawTaskBar parent rendering', () => {
+  it('draws parent tasks at full height with an in-bar label and no summary caps', () => {
+    const parent = makeTask({
+      id: 'parent',
+      title: 'Design System',
+      start: '2026-12-01',
+      due: '2026-12-10',
+      subtasks: [makeTask({ id: 'sub', start: '2026-12-02', due: '2026-12-08', progress: 60 })]
+    })
+    const cfg = buildTimelineConfig([parent], 'week', { zoom: 100 })
+    const svg = svgEl('svg', { width: cfg.totalWidth, height: 200 })
+    const headerSvg = svgEl('svg', { width: cfg.totalWidth, height: 56 })
+    const g = svgEl('g')
+    svg.appendChild(g)
+
+    const drawn = drawTaskBar(
+      g,
+      { svgEl: svg, headerSvgEl: headerSvg, cfg, weekLabel: 'weekNumber' },
+      DEFAULT_STATUSES,
+      parent,
+      0,
+      '#6366f1'
+    )
+    expect(drawn).not.toBeNull()
+    expect(drawn?.height).toBe(ROW_HEIGHT - BAR_PADDING * 2)
+    expect(g.querySelector('.pm-gantt-summary-cap')).toBeNull()
+    expect(g.querySelector('.pm-gantt-bar-label')?.textContent).toBe('Design System')
+    expect(g.querySelector('.pm-gantt-parent-rail')).not.toBeNull()
   })
 })
 

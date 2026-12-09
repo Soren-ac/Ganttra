@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- Show parent tasks as full-height Gantt bars with rolled-up dates and progress.
+- Refine timeline headers and subtask hierarchy in the workspace and exported Gantt views.
+- Improve the task inspector progress slider and add a dependency picker with task status and dates.
+
 ## 0.1.1
 
 - Add the Ganttra crystal icon to the Obsidian ribbon, project views, and settings.
