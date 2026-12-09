@@ -56,6 +56,7 @@ export interface TaskRef {
   completed: string
   dependencies: string[]
   assignees: string[]
+  docs?: string[]
   archived: boolean
 }
 
@@ -509,6 +510,7 @@ export class VaultIndex {
       completed: str(frontmatter.completed),
       dependencies: stringList(frontmatter.dependencies).map((raw) => refToId(this.app, raw, path)),
       assignees: stringList(frontmatter.assignees),
+      docs: stringList(frontmatter.docs),
       archived: path.split('/').at(-2) === 'Archive'
     }
     this.tasks.set(path, ref)

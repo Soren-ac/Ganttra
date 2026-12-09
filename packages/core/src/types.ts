@@ -67,6 +67,8 @@ export interface Task {
   priority: TaskPriority
   start: string // YYYY-MM-DD, empty string = unset
   due: string // YYYY-MM-DD, empty string = unset
+  baselineStart?: string // YYYY-MM-DD, saved baseline start
+  baselineDue?: string // YYYY-MM-DD, saved baseline due
   progress: number // 0-100
   completed: string // YYYY-MM-DD, empty string = not completed; stamped when status becomes complete
   assignees: string[]
@@ -84,6 +86,14 @@ export interface Task {
   archived?: boolean // runtime only, derived from file location in Archive/ subfolder
 }
 
+export interface ProjectPhase {
+  id: string
+  title: string
+  start: string
+  end: string
+  color: string
+}
+
 export interface Project {
   id: string
   title: string
@@ -93,6 +103,7 @@ export interface Project {
   tasks: Task[]
   customFields: CustomFieldDef[]
   teamMembers: string[]
+  phases?: ProjectPhase[]
   createdAt: string
   updatedAt: string
   filePath: string // resolved vault path
@@ -117,6 +128,7 @@ export type ProjectPatch = Partial<
     | 'icon'
     | 'customFields'
     | 'teamMembers'
+    | 'phases'
     | 'savedViews'
     | 'config'
     | 'parentPath'

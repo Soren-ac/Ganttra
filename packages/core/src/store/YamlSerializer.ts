@@ -25,6 +25,7 @@ export const PROJECT_FRONTMATTER_KEYS: ReadonlySet<string> = new Set([
   'archived',
   'customFields',
   'teamMembers',
+  'phases',
   'savedViews',
   'createdAt',
   'updatedAt',
@@ -44,6 +45,8 @@ export const TASK_FRONTMATTER_KEYS: ReadonlySet<string> = new Set([
   'priority',
   'start',
   'due',
+  'baselineStart',
+  'baselineDue',
   'progress',
   'assignees',
   'tags',
@@ -120,6 +123,7 @@ export function serializeProject(
     ...(project.archived ? { archived: true } : {}),
     customFields: project.customFields,
     teamMembers: project.teamMembers,
+    ...(project.phases?.length ? { phases: project.phases } : {}),
     savedViews: project.savedViews.length ? project.savedViews : [],
     createdAt: project.createdAt,
     updatedAt: project.updatedAt
@@ -178,6 +182,8 @@ export function buildTaskFrontmatter(
     updatedAt: task.updatedAt
   }
   if (task.completed) fm.completed = task.completed
+  if (task.baselineStart) fm.baselineStart = task.baselineStart
+  if (task.baselineDue) fm.baselineDue = task.baselineDue
   if (task.docs?.length) fm.docs = task.docs
   if (task.recurrence) fm.recurrence = task.recurrence
   if (task.timeEstimate !== undefined) fm.timeEstimate = task.timeEstimate

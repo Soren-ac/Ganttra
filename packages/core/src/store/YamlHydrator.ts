@@ -12,6 +12,7 @@ import type {
   PriorityIconSet,
   Project,
   ProjectConfig,
+  ProjectPhase,
   SavedView,
   SortRule,
   StatusConfig,
@@ -220,8 +221,46 @@ export function hydrateSavedViews(raw: unknown[]): SavedView[] {
     })
 }
 
+const RECURRENCE_INTERVALS = new Set(['daily', 'weekly', 'monthly', 'yearly'])
+
+function normalizeRecurrence(raw: unknown): Task['recurrence'] {
+  if (!raw || typeof raw !== 'object') return undefined
+  const rec = raw as Record<string, unknown>
+  const unit = RECURRENCE_INTERVALS.has(String(rec.interval))
+    ? (rec.interval as 'daily' | 'weekly' | 'monthly' | 'yearly')
+    : RECURRENCE_INTERVALS.has(String(rec.frequency))
+      ? (rec.frequency as 'daily' | 'weekly' | 'monthly' | 'yearly')
+      : null
+  if (!unit) return undefined
+  const rawEvery = typeof rec.every === 'number' ? rec.every : typeof rec.interval === 'number' ? rec.interval : 1
+  const every = Math.max(1, Math.round(rawEvery || 1))
+  const endDate = typeof rec.endDate === 'string' && rec.endDate ? rec.endDate : undefined
+  return endDate ? { interval: unit, every, endDate } : { interval: unit, every }
+}
+
+function hydratePhases(raw: unknown): ProjectPhase[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const phases: ProjectPhase[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue
+    const r = entry as Record<string, unknown>
+    if (typeof r.id !== 'string' || !r.id || typeof r.title !== 'string' || !r.title) continue
+    if (typeof r.start !== 'string' || typeof r.end !== 'string') continue
+    phases.push({
+      id: r.id,
+      title: r.title,
+      start: r.start,
+      end: r.end,
+      color: readColor(r.color) ?? DEFAULT_PROJECT_COLOR
+    })
+  }
+  return phases.length ? phases : undefined
+}
+
 export function mapRawToTask(r: Record<string, unknown>, overrides?: Partial<Task>): Task {
   const docs = stringList(r.docs)
+  const baselineStart = typeof r.baselineStart === 'string' && r.baselineStart ? r.baselineStart : ''
+  const baselineDue = typeof r.baselineDue === 'string' && r.baselineDue ? r.baselineDue : ''
   return makeTask({
     id: r.id as string,
     title: (r.title as string) ?? t('common.untitled'),
@@ -231,6 +270,8 @@ export function mapRawToTask(r: Record<string, unknown>, overrides?: Partial<Tas
     priority: (r.priority as Task['priority']) ?? 'medium',
     start: (r.start as string) ?? '',
     due: (r.due as string) ?? '',
+    ...(baselineStart ? { baselineStart } : {}),
+    ...(baselineDue ? { baselineDue } : {}),
     progress: typeof r.progress === 'number' ? r.progress : 0,
     completed: (r.completed as string) ?? '',
     // On the metadataCache path `r` is Obsidian's live frontmatter object, so these
@@ -240,10 +281,7 @@ export function mapRawToTask(r: Record<string, unknown>, overrides?: Partial<Tas
     subtasks: [],
     dependencies: stringList(r.dependencies),
     ...(docs.length ? { docs } : {}),
-    recurrence:
-      r.recurrence && typeof r.recurrence === 'object'
-        ? ({ ...(r.recurrence as Task['recurrence']) } as Task['recurrence'])
-        : undefined,
+    recurrence: normalizeRecurrence(r.recurrence),
     timeEstimate: typeof r.timeEstimate === 'number' ? r.timeEstimate : undefined,
     timeLogs: Array.isArray(r.timeLogs)
       ? (r.timeLogs as { date: string; hours: number; note: string }[]).map((log) => ({ ...log }))
@@ -295,6 +333,7 @@ export function hydrateProjectFromFrontmatter(
   filePath: string,
   basename: string
 ): Project {
+  const phases = hydratePhases(frontmatter.phases)
   return {
     id: (frontmatter.id as string) ?? basename,
     title: (frontmatter.title as string) ?? basename,
@@ -304,6 +343,7 @@ export function hydrateProjectFromFrontmatter(
     tasks: [],
     customFields: customFieldList(frontmatter.customFields),
     teamMembers: stringList(frontmatter.teamMembers),
+    ...(phases ? { phases } : {}),
     createdAt: (frontmatter.createdAt as string) ?? new Date().toISOString(),
     updatedAt: (frontmatter.updatedAt as string) ?? new Date().toISOString(),
     filePath,

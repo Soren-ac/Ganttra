@@ -12,12 +12,14 @@ import {
   getCompleteStatusId,
   getDefaultStatusId,
   isTerminalStatus,
+  locale,
   makeTask,
   parsePlainDate,
   t,
   today
 } from '@ganttra/core'
 import { Avatar, safeAsync } from '@ganttra/ui'
+import { applySopStepsToTask, getBuiltinSopPresets, parseCustomSopChain } from '../../store/sopPresets'
 import {
   createTaskDocNote,
   fileToWikilink,
@@ -27,7 +29,7 @@ import {
   personNotes,
   resolveVaultLinkFile
 } from '#store'
-import { openNotePicker } from '#ui/ModalFactory'
+import { confirmDialog, openNotePicker } from '#ui/ModalFactory'
 
 export interface InspectorCallbacks {
   onClose: () => void
@@ -45,7 +47,7 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-function formatDocTimestamp(mtime: number): string {
+export function formatDocTimestamp(mtime: number): string {
   const date = new Date(mtime)
   const nowYear = new Date().getFullYear()
   if (date.getFullYear() === nowYear) {
@@ -311,6 +313,8 @@ export class TaskInspectorDrawer {
     delBtn.addEventListener(
       'click',
       safeAsync(async () => {
+        const ok = await confirmDialog(this.plugin.app, t('dialog.confirmDeleteTask', { title: task.title }))
+        if (!ok) return
         await this.plugin.store.deleteTask(project, task.id)
         this.close()
         await this.callbacks.onRefresh()
@@ -485,6 +489,46 @@ export class TaskInspectorDrawer {
       const doneSubs = task.subtasks.filter((s) => isTerminalStatus(s.status, config.statuses)).length
       subHead.createSpan({ cls: 'pm-inspector-count', text: `${doneSubs}/${task.subtasks.length}` })
     }
+    const sopToggle = subHead.createEl('button', {
+      cls: 'pm-inspector-link-doc-btn pm-sop-trigger',
+      text: t('sop.applyBtn'),
+      attr: { type: 'button' }
+    })
+    const sopMenu = subSec.createDiv('pm-sop-menu pm-hidden')
+    for (const preset of getBuiltinSopPresets(locale())) {
+      const itemBtn = sopMenu.createEl('button', {
+        cls: 'pm-sop-item',
+        text: preset.label,
+        attr: { type: 'button' }
+      })
+      itemBtn.addEventListener(
+        'click',
+        safeAsync(async () => {
+          sopMenu.addClass('pm-hidden')
+          await applySopStepsToTask(this.plugin, project, task, preset.steps, this.callbacks.onRefresh)
+        })
+      )
+    }
+    const sopCustom = sopMenu.createEl('input', {
+      type: 'text',
+      cls: 'pm-sop-input',
+      placeholder: t('sop.customPlaceholder')
+    })
+    sopCustom.addEventListener(
+      'keydown',
+      safeAsync(async (e: KeyboardEvent) => {
+        if (e.key !== 'Enter') return
+        const steps = parseCustomSopChain(sopCustom.value)
+        if (!steps.length) return
+        sopCustom.value = ''
+        sopMenu.addClass('pm-hidden')
+        await applySopStepsToTask(this.plugin, project, task, steps, this.callbacks.onRefresh)
+      })
+    )
+    sopToggle.addEventListener('click', () => {
+      sopMenu.toggleClass('pm-hidden', !sopMenu.hasClass('pm-hidden'))
+      if (!sopMenu.hasClass('pm-hidden')) sopCustom.focus()
+    })
     const subList = subSec.createDiv('pm-inspector-subtasks')
     const completeStatus = getCompleteStatusId(config.statuses)
     const defaultStatus = getDefaultStatusId(config.statuses)
@@ -771,6 +815,16 @@ export class TaskInspectorDrawer {
               await this.plugin.openAsMarkdown(filePath)
             })
           )
+          row.addEventListener('mouseenter', (e: MouseEvent) => {
+            this.plugin.app.workspace.trigger('hover-link', {
+              event: e,
+              source: 'ganttra',
+              hoverParent: this.el,
+              targetEl: row,
+              linktext: filePath,
+              sourcePath
+            })
+          })
         }
       }
     }

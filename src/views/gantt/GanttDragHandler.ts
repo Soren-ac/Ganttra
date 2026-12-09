@@ -1,7 +1,7 @@
 import { Notice } from 'obsidian'
-import { safeAsync, type TimelineCfg, xToDate, xToLastDate, getSnapPoints, snapX } from '@ganttra/ui'
+import { safeAsync, type TimelineCfg, xToDate, xToLastDate, getSnapPoints, snapX, rollupTaskSpan } from '@ganttra/ui'
 import type PMPlugin from '#main'
-import { formatDateShort, type Project, type Task, t } from '@ganttra/core'
+import { addDays, flattenTasks, formatDateShort, parsePlainDate, type Project, type Task, t } from '@ganttra/core'
 
 export interface DragState {
   isDragging: boolean
@@ -83,6 +83,14 @@ export function attachBarDrag(opts: BarDragOpts): () => void {
     let movedX = x
     let movedW = width
     let dragPill: HTMLElement | null = null
+    const subtree = moving && task.subtasks.length > 0 ? flattenTasks([task]).map((f) => f.task) : [task]
+    const descendantGroups =
+      moving && subtree.length > 1 && barGroup.parentElement
+        ? subtree
+            .slice(1)
+            .map((sub) => barGroup.parentElement?.querySelector<SVGGElement>(`[data-task-id="${sub.id}"]`) ?? null)
+            .filter((el): el is SVGGElement => el !== null)
+        : []
 
     const formatPillText = (curX: number, curW: number): string => {
       const s = xToDate(cfg, snap(curX))
@@ -96,6 +104,7 @@ export function attachBarDrag(opts: BarDragOpts): () => void {
       dragPill = null
       if (moving) {
         barGroup.removeAttribute('transform')
+        for (const el of descendantGroups) el.removeAttribute('transform')
         return
       }
       rect.setAttribute('x', String(drag.dragInitialX))
@@ -109,7 +118,9 @@ export function attachBarDrag(opts: BarDragOpts): () => void {
       if (Math.abs(dx) > 3) drag.dragMoved = true
       if (moving) {
         movedX = snap(Math.max(0, drag.dragInitialX + dx))
-        barGroup.setAttribute('transform', `translate(${movedX - drag.dragInitialX}, 0)`)
+        const deltaX = movedX - drag.dragInitialX
+        barGroup.setAttribute('transform', `translate(${deltaX}, 0)`)
+        for (const el of descendantGroups) el.setAttribute('transform', `translate(${deltaX}, 0)`)
       } else {
         if (side === 'left') {
           movedX = snap(Math.max(0, drag.dragInitialX + dx))
@@ -149,10 +160,58 @@ export function attachBarDrag(opts: BarDragOpts): () => void {
       }
 
       const taskId = drag.dragTask.id
-      const oldStart = drag.dragTask.start
-      const oldDue = drag.dragTask.due
       const start = xToDate(cfg, snap(movedX)).toString()
       const due = xToLastDate(cfg, snap(movedX + movedW)).toString()
+
+      if (moving && subtree.length > 1) {
+        const anchorStart =
+          rollupTaskSpan(drag.dragTask)?.start ??
+          parsePlainDate(drag.dragTask.start) ??
+          parsePlainDate(drag.dragTask.due)
+        const nextStart = parsePlainDate(start)
+        const deltaDays = anchorStart && nextStart ? anchorStart.until(nextStart, { largestUnit: 'days' }).days : 0
+        if (deltaDays === 0) {
+          restore()
+          return
+        }
+        const beforeDates = new Map(subtree.map((item) => [item.id, { start: item.start, due: item.due }]))
+        const afterDates = new Map(
+          subtree.map((item) => [
+            item.id,
+            {
+              start: item.start ? addDays(item.start, deltaDays) : '',
+              due: item.due ? addDays(item.due, deltaDays) : ''
+            }
+          ])
+        )
+        const ids = subtree.map((item) => item.id)
+        try {
+          await plugin.store.updateTasks(project, ids, (cur) => afterDates.get(cur.id) ?? null)
+        } catch (err) {
+          restore()
+          new Notice(t('gantt.saveDateFailed'))
+          console.error('GanttDragHandler: subtree save failed', err)
+          return
+        }
+        plugin.pushUndo({
+          label: task.title,
+          undo: async () => {
+            await plugin.store.updateTasks(project, ids, (cur) => beforeDates.get(cur.id) ?? null)
+            await onRefresh()
+          },
+          redo: async () => {
+            await plugin.store.updateTasks(project, ids, (cur) => afterDates.get(cur.id) ?? null)
+            await plugin.store.scheduleAfterChange(project, taskId)
+            await onRefresh()
+          }
+        })
+        await plugin.store.scheduleAfterChange(project, taskId)
+        await onRefresh()
+        return
+      }
+
+      const oldStart = drag.dragTask.start
+      const oldDue = drag.dragTask.due
       const patch: Partial<Task> = side === 'left' ? { start } : side === 'right' ? { due } : { start, due }
 
       try {
@@ -165,6 +224,7 @@ export function attachBarDrag(opts: BarDragOpts): () => void {
       }
       const redoPatch: Partial<Task> = { ...patch }
       plugin.pushUndo({
+        label: task.title,
         undo: async () => {
           await plugin.store.updateTask(project, taskId, { start: oldStart, due: oldDue })
           if (plugin.store.configFor(project).autoSchedule) {
@@ -214,6 +274,12 @@ function repositionBarChildren(barGroup: SVGGElement, newX: number, newW: number
   if (sheen) {
     sheen.setAttribute('x1', String(newX + 6))
     sheen.setAttribute('x2', String(Math.max(newX + 6, newX + newW - 6)))
+  }
+
+  const parentRail = barGroup.querySelector('.pm-gantt-parent-rail')
+  if (parentRail) {
+    parentRail.setAttribute('x', String(newX + 4))
+    parentRail.setAttribute('width', String(Math.max(4, newW - 8)))
   }
 
   const handles = barGroup.querySelectorAll('.pm-gantt-drag-handle')
@@ -329,6 +395,7 @@ export function attachProgressDrag(opts: ProgressDragOpts): () => void {
       try {
         await plugin.store.updateTask(project, taskId, { progress: nextPct })
         plugin.pushUndo({
+          label: `${task.title} (${nextPct}%)`,
           undo: async () => {
             await plugin.store.updateTask(project, taskId, { progress: oldPct })
             await onRefresh()
@@ -342,6 +409,124 @@ export function attachProgressDrag(opts: ProgressDragOpts): () => void {
         paintPct(oldPct)
         new Notice(t('gantt.saveDateFailed'))
         console.error('GanttDragHandler: progress save failed', err)
+        return
+      }
+      await onRefresh()
+    })
+
+    activeDocument.addEventListener('mousemove', onMove)
+    activeDocument.addEventListener('mouseup', onUp)
+    activeCleanup = () => {
+      pill?.remove()
+      pill = null
+      activeDocument.removeEventListener('mousemove', onMove)
+      activeDocument.removeEventListener('mouseup', onUp)
+    }
+  })
+
+  return () => activeCleanup?.()
+}
+
+export interface MilestoneDragOpts {
+  diamond: SVGPolygonElement
+  halo: SVGPolygonElement | null
+  task: Task
+  cx: number
+  cy: number
+  cfg: TimelineCfg
+  drag: DragState
+  plugin: PMPlugin
+  project: Project
+  onRefresh: () => Promise<void>
+}
+
+function diamondPoints(cx: number, cy: number, size: number): string {
+  return `${cx},${cy - size} ${cx + size},${cy} ${cx},${cy + size} ${cx - size},${cy}`
+}
+
+/** Dragging a milestone diamond horizontally snaps to days, previews date pill, and supports Undo/Redo. */
+export function attachMilestoneDrag(opts: MilestoneDragOpts): () => void {
+  const { diamond, halo, task, cx, cy, cfg, drag, plugin, project, onRefresh } = opts
+  let activeCleanup: (() => void) | null = null
+
+  diamond.addEventListener('mousedown', (e: MouseEvent) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    e.preventDefault()
+
+    drag.isDragging = true
+    drag.dragMoved = false
+    drag.dragStartX = e.clientX
+    drag.dragTask = task
+
+    const snapPoints = getSnapPoints(cfg)
+    const snap = (val: number) => snapX(val, snapPoints, cfg.dayWidth * 0.4)
+    let nextCx = cx
+    let pill: HTMLElement | null = null
+
+    const paintCx = (centerX: number) => {
+      diamond.setAttribute('points', diamondPoints(centerX, cy, 10))
+      halo?.setAttribute('points', diamondPoints(centerX, cy, 15))
+    }
+
+    const onMove = (ev: MouseEvent) => {
+      const dx = ev.clientX - drag.dragStartX
+      if (Math.abs(dx) > 3) drag.dragMoved = true
+      if (!drag.dragMoved) return
+      const snappedLeft = snap(cx + dx - cfg.dayWidth / 2)
+      nextCx = Math.max(cfg.dayWidth / 2, Math.min(cfg.totalWidth - cfg.dayWidth / 2, snappedLeft + cfg.dayWidth / 2))
+      paintCx(nextCx)
+      const nextIso = xToDate(cfg, nextCx - cfg.dayWidth / 2).toString()
+      const label = t('gantt.tooltipDate', { date: formatDateShort(nextIso) })
+      if (!pill) {
+        pill = showDragPill(activeDocument.body, ev.clientX, ev.clientY, label)
+      } else {
+        pill.textContent = label
+        pill.style.setProperty('--drag-x', `${ev.clientX}px`)
+        pill.style.setProperty('--drag-y', `${ev.clientY}px`)
+      }
+    }
+
+    const onUp = safeAsync(async () => {
+      activeDocument.removeEventListener('mousemove', onMove)
+      activeDocument.removeEventListener('mouseup', onUp)
+      pill?.remove()
+      pill = null
+      activeCleanup = null
+      drag.isDragging = false
+
+      if (!drag.dragMoved) return
+
+      const oldStart = task.start
+      const oldDue = task.due
+      const nextDate = xToDate(cfg, nextCx - cfg.dayWidth / 2).toString()
+      if (nextDate === (oldDue || oldStart)) {
+        paintCx(cx)
+        return
+      }
+
+      const taskId = task.id
+      const patch = oldStart ? { start: nextDate, due: nextDate } : { due: nextDate }
+      try {
+        await plugin.store.updateTask(project, taskId, patch)
+        await plugin.store.scheduleAfterChange(project, taskId)
+        plugin.pushUndo({
+          label: task.title,
+          undo: async () => {
+            await plugin.store.updateTask(project, taskId, { start: oldStart, due: oldDue })
+            await plugin.store.scheduleAfterChange(project, taskId)
+            await onRefresh()
+          },
+          redo: async () => {
+            await plugin.store.updateTask(project, taskId, patch)
+            await plugin.store.scheduleAfterChange(project, taskId)
+            await onRefresh()
+          }
+        })
+      } catch (err) {
+        paintCx(cx)
+        new Notice(t('gantt.saveDateFailed'))
+        console.error('GanttDragHandler: milestone move failed', err)
         return
       }
       await onRefresh()

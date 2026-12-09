@@ -1,7 +1,7 @@
 import { Notice } from 'obsidian'
 import type PMPlugin from '#main'
 import type { ProjectScope } from '#store'
-import { safeAsync } from '@ganttra/ui'
+import { safeAsync, svgEl } from '@ganttra/ui'
 import { t } from '@ganttra/core'
 
 export interface LinkState {
@@ -9,13 +9,19 @@ export interface LinkState {
   taskId: string | null
   side: 'left' | 'right' | null
   dotEl: SVGElement | null
+  previewPath: SVGPathElement | null
+  moveCleanup: (() => void) | null
 }
 
 export function makeLinkState(): LinkState {
-  return { active: false, taskId: null, side: null, dotEl: null }
+  return { active: false, taskId: null, side: null, dotEl: null, previewPath: null, moveCleanup: null }
 }
 
 export function cancelLink(link: LinkState): void {
+  link.moveCleanup?.()
+  link.moveCleanup = null
+  link.previewPath?.remove()
+  link.previewPath = null
   if (link.dotEl) link.dotEl.classList.remove('pm-gantt-link-dot--active')
   link.active = false
   link.taskId = null
@@ -39,6 +45,40 @@ export function handleLinkDotClick(
     link.side = side
     link.dotEl = dotEl
     dotEl.classList.add('pm-gantt-link-dot--active')
+
+    const svg = dotEl.ownerSVGElement
+    if (svg) {
+      const originX = Number(dotEl.getAttribute('cx') ?? 0)
+      const originY = Number(dotEl.getAttribute('cy') ?? 0)
+      const preview = svgEl('path', {
+        class: 'pm-gantt-link-preview',
+        'pointer-events': 'none',
+        d: `M ${originX} ${originY} L ${originX} ${originY}`
+      })
+      svg.appendChild(preview)
+      link.previewPath = preview
+
+      const onMove = (ev: MouseEvent) => {
+        const rect = svg.getBoundingClientRect()
+        const cursorX = ev.clientX - rect.left
+        const cursorY = ev.clientY - rect.top
+        const x1 = side === 'right' ? originX : cursorX
+        const y1 = side === 'right' ? originY : cursorY
+        const x2 = side === 'right' ? cursorX : originX
+        const y2 = side === 'right' ? cursorY : originY
+        const dx = Math.max(24, Math.abs(x2 - x1) * 0.45)
+        preview.setAttribute('d', `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`)
+      }
+      const onKey = (ev: KeyboardEvent) => {
+        if (ev.key === 'Escape') cancelLink(link)
+      }
+      svg.addEventListener('mousemove', onMove)
+      activeDocument.addEventListener('keydown', onKey)
+      link.moveCleanup = () => {
+        svg.removeEventListener('mousemove', onMove)
+        activeDocument.removeEventListener('keydown', onKey)
+      }
+    }
     return
   }
 

@@ -25,13 +25,16 @@ export class Notifier {
     }
   }
 
-  /** Reads due dates from the index, so an hourly sweep loads nothing. */
+  /** Reads due dates from the index, so an hourly sweep loads nothing and fires at most one summary notice. */
   check(): void {
     if (!this.plugin.settings.notificationsEnabled) return
 
     const leadDays = this.plugin.settings.notificationLeadDays
     const now = today()
     const threshold = now.add({ days: leadDays })
+
+    let overdueCount = 0
+    let dueSoonCount = 0
 
     for (const project of this.plugin.index.projectRefs()) {
       const complete = this.plugin.index.completeStatuses(project)
@@ -43,21 +46,33 @@ export class Notifier {
         const cmpToToday = Temporal.PlainDate.compare(due, now)
         const isOverdue = cmpToToday < 0
         const isDueSoon = cmpToToday >= 0 && Temporal.PlainDate.compare(due, threshold) <= 0
-
         const notifKey = `${task.id}-${task.due}`
 
         if (isOverdue && !this.notifiedIds.has(notifKey + '-overdue')) {
           this.notifiedIds.add(notifKey + '-overdue')
-          const daysAgo = now.since(due, { largestUnit: 'days' }).days
-          new Notice(tn('notify.overdue', daysAgo, { task: task.title, project: project.title }), 8000)
+          overdueCount += 1
         } else if (isDueSoon && !this.notifiedIds.has(notifKey + '-soon')) {
           this.notifiedIds.add(notifKey + '-soon')
-          const daysLeft = due.since(now, { largestUnit: 'days' }).days
-          const names = { task: task.title, project: project.title }
-          const msg = daysLeft === 0 ? t('notify.dueToday', names) : tn('notify.dueIn', daysLeft, names)
-          new Notice(msg, 6000)
+          dueSoonCount += 1
         }
       }
     }
+
+    if (overdueCount === 0 && dueSoonCount === 0) return
+
+    const msg =
+      overdueCount > 0 && dueSoonCount > 0
+        ? t('notify.summaryBoth', { overdue: overdueCount, dueSoon: dueSoonCount })
+        : overdueCount > 0
+          ? tn('notify.summaryOverdue', overdueCount)
+          : tn('notify.summaryDueSoon', dueSoonCount)
+
+    const frag = createFragment((f) => {
+      const link = f.createSpan({ cls: 'pm-notify-link', text: msg })
+      link.addEventListener('click', () => {
+        void this.plugin.router.openStudio()
+      })
+    })
+    new Notice(frag, 8000)
   }
 }

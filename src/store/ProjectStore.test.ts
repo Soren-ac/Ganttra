@@ -265,6 +265,21 @@ describe('ProjectStore dirty-set save efficiency', () => {
     expect(vault.modifyCount.get(expectDefined(child.filePath))).toBe(1)
   })
 
+  it('refuses self-nesting and moving a parent into its own descendant', async () => {
+    const { store } = newStore()
+    const project = await store.createProject('Cycle', 'Projects')
+    const parent = await addNamed(store, project, 'Parent')
+    const child = await addNamed(store, project, 'Child', parent.id)
+    const grand = await addNamed(store, project, 'Grand', child.id)
+
+    await store.moveTask(project, parent.id, parent.id)
+    await store.moveTask(project, parent.id, grand.id)
+
+    expect(project.tasks.map((t) => t.id)).toEqual([parent.id])
+    expect(parent.subtasks.map((t) => t.id)).toEqual([child.id])
+    expect(child.subtasks.map((t) => t.id)).toEqual([grand.id])
+  })
+
   it('rewrites the parent (not the deleted task) on deleteTask', async () => {
     const { store, vault } = newStore()
     const project = await store.createProject('Delete', 'Projects')

@@ -1,4 +1,4 @@
-import { Notice, Platform, Plugin, WorkspaceLeaf, type ViewState } from 'obsidian'
+import { MarkdownView, Notice, Platform, Plugin, WorkspaceLeaf, type ViewState } from 'obsidian'
 import {
   DEFAULT_PALETTE_COLOR,
   DEFAULT_SETTINGS,
@@ -21,7 +21,14 @@ import {
   tn,
   today
 } from '@ganttra/core'
-import { ProjectStore, VaultIndex, type ProjectRef, type TaskSource } from './store'
+import {
+  ProjectStore,
+  VaultIndex,
+  fileToWikilink,
+  resolveVaultLinkFile,
+  type ProjectRef,
+  type TaskSource
+} from './store'
 import { tokenMatches } from '@ganttra/api'
 import { safeAsync } from '@ganttra/ui'
 import { around } from 'monkey-around'
@@ -36,8 +43,24 @@ import { AutoArchiver } from './components/AutoArchiver'
 import { IdRepair } from './components/IdRepair'
 import { migrateBoardCardConfig, migrateProjects, migrateProjectLayout, migrateTaskRefs } from './migration'
 import { LocalApi } from './api/LocalApi'
+import { exportScopeAsIcs } from './export/exportIcs'
+import { copyMermaidGantt, exportGanttAsSvg } from './export/exportMermaidSvg'
+import { copyProgressMarkdown, copyWeeklyReportMarkdown } from './export/exportMarkdown'
+import { exportGanttAsPng } from './export/exportPng'
 import { exportViewAsHtml } from './export/exportView'
+import { importChecklistFromActiveNote } from './integrations/checklistImport'
+import { createSampleProject } from './store/sampleProject'
+import { promptAndShiftProject } from './store/shiftProject'
+import { promptCreateProjectFromTemplate, saveProjectAsTemplate } from './store/templates'
+import { renderGanttraCodeBlock } from './views/GanttCodeBlock'
+import { LinkedNoteBanner } from './views/LinkedNoteBanner'
 import { generateToken, LocalApiServer } from './api/LocalApiServer'
+
+export interface UndoEntry {
+  label?: string
+  undo: () => Promise<void>
+  redo: () => Promise<void>
+}
 
 export default class PMPlugin extends Plugin {
   settings: PMSettings = { ...DEFAULT_SETTINGS }
@@ -48,32 +71,52 @@ export default class PMPlugin extends Plugin {
   idRepair!: IdRepair
   router!: PMViewRouter
   localApi!: LocalApiServer
+  linkedNoteBanner!: LinkedNoteBanner
   /** Leaves sent to the markdown editor for a note, which the swap leaves alone while they show it. */
   private markdownEscapes = new WeakMap<WorkspaceLeaf, string>()
   private viewRefreshScheduled = false
-  undoStack: Array<{ undo: () => Promise<void>; redo: () => Promise<void> }> = []
-  redoStack: Array<{ undo: () => Promise<void>; redo: () => Promise<void> }> = []
+  undoStack: UndoEntry[] = []
+  redoStack: UndoEntry[] = []
+  private undoListeners = new Set<() => void>()
 
-  pushUndo(entry: { undo: () => Promise<void>; redo: () => Promise<void> }): void {
+  onUndoChange(listener: () => void): () => void {
+    this.undoListeners.add(listener)
+    return () => this.undoListeners.delete(listener)
+  }
+
+  private emitUndoChange(): void {
+    this.undoListeners.forEach((fn) => fn())
+  }
+
+  pushUndo(entry: UndoEntry): void {
     this.undoStack.push(entry)
     if (this.undoStack.length > 20) this.undoStack.shift()
     this.redoStack = []
+    this.emitUndoChange()
   }
 
   async undoLastAction(): Promise<void> {
     const entry = this.undoStack.pop()
-    if (entry) {
-      await entry.undo()
-      this.redoStack.push(entry)
+    if (!entry) {
+      this.showNotice(t('studio.undoEmpty'))
+      return
     }
+    await entry.undo()
+    this.redoStack.push(entry)
+    this.emitUndoChange()
+    this.showNotice(entry.label ? t('studio.undoDoneLabel', { label: entry.label }) : t('studio.undoDone'))
   }
 
   async redoLastAction(): Promise<void> {
     const entry = this.redoStack.pop()
-    if (entry) {
-      await entry.redo()
-      this.undoStack.push(entry)
+    if (!entry) {
+      this.showNotice(t('studio.redoEmpty'))
+      return
     }
+    await entry.redo()
+    this.undoStack.push(entry)
+    this.emitUndoChange()
+    this.showNotice(entry.label ? t('studio.redoDoneLabel', { label: entry.label }) : t('studio.redoDone'))
   }
 
   async onload(): Promise<void> {
@@ -92,6 +135,7 @@ export default class PMPlugin extends Plugin {
     this.autoArchiver = new AutoArchiver(this)
     this.idRepair = new IdRepair(this)
     this.router = new PMViewRouter(this)
+    this.linkedNoteBanner = new LinkedNoteBanner(this)
     const api = new LocalApi(this)
     this.register(api.attach())
     this.localApi = new LocalApiServer(
@@ -222,13 +266,270 @@ export default class PMPlugin extends Plugin {
       }
     })
 
+    this.addCommand({
+      id: 'export-view-png',
+      name: t('commands.exportViewPng'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope?.primary) return false
+        if (checking) return true
+        safeAsync(async () => {
+          await exportGanttAsPng(this, view)
+        })()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'copy-progress-markdown',
+      name: t('commands.copyProgressMarkdown'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope) return false
+        if (checking) return true
+        safeAsync(async () => {
+          if (view.projectScope) await copyProgressMarkdown(view.projectScope)
+        })()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'copy-weekly-report',
+      name: t('commands.copyWeeklyReport'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope) return false
+        if (checking) return true
+        safeAsync(async () => {
+          if (view.projectScope) await copyWeeklyReportMarkdown(view.projectScope)
+        })()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'resolve-conflicts',
+      name: t('commands.resolveConflicts'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope) return false
+        if (checking) return true
+        safeAsync(() => view.resolveScheduleConflicts())()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'copy-code-block',
+      name: t('commands.copyCodeBlock'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope) return false
+        if (checking) return true
+        safeAsync(() => view.copyCurrentCodeBlock())()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'create-sample-project',
+      name: t('commands.createSampleProject'),
+      callback: () => {
+        safeAsync(async () => {
+          const project = await createSampleProject(this)
+          await this.router.openProjectByPath(project.filePath)
+        })()
+      }
+    })
+
+    this.addCommand({
+      id: 'save-baseline',
+      name: t('commands.saveBaseline'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope) return false
+        if (checking) return true
+        safeAsync(() => view.saveBaseline())()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'toggle-baseline',
+      name: t('commands.toggleBaseline'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope) return false
+        if (checking) return true
+        view.toggleBaseline()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'clear-baseline',
+      name: t('commands.clearBaseline'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope) return false
+        if (checking) return true
+        safeAsync(() => view.clearBaseline())()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'export-ics',
+      name: t('commands.exportIcs'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope) return false
+        if (checking) return true
+        safeAsync(async () => {
+          if (view.projectScope) await exportScopeAsIcs(this, view.projectScope)
+        })()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'save-project-template',
+      name: t('commands.saveAsTemplate'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        const primary = view?.projectScope?.primary
+        if (!primary) return false
+        if (checking) return true
+        safeAsync(async () => {
+          await saveProjectAsTemplate(this, primary)
+        })()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'create-project-from-template',
+      name: t('commands.createFromTemplate'),
+      callback: () => {
+        safeAsync(async () => {
+          const project = await promptCreateProjectFromTemplate(this)
+          if (project) await this.router.openProjectByPath(project.filePath)
+        })()
+      }
+    })
+
+    this.addCommand({
+      id: 'link-active-note-to-task',
+      name: t('commands.linkActiveNoteToTask'),
+      callback: () => {
+        const activeFile = this.app.workspace.getActiveFile()
+        if (!activeFile) {
+          this.showNotice(t('studio.linkNoteNoActive'))
+          return
+        }
+        this.pickProject((project) => {
+          const flat = flattenTasks(project.tasks)
+          if (!flat.length) {
+            this.showNotice(t('picker.noTasks'))
+            return
+          }
+          openTaskPicker(
+            this,
+            flat.map((f) => f.task),
+            safeAsync(async (task) => {
+              const sourcePath = task.filePath ?? project.filePath
+              const rawDocs = task.docs ?? []
+              const link = fileToWikilink(this.app, activeFile, sourcePath)
+              const exists = rawDocs.some(
+                (r) => r === link || resolveVaultLinkFile(this.app, r, sourcePath)?.path === activeFile.path
+              )
+              if (exists) {
+                this.showNotice(t('studio.linkNoteDuplicate', { note: activeFile.basename, task: task.title }))
+                return
+              }
+              await this.store.updateTask(project, task.id, { docs: [...rawDocs, link] })
+              this.showNotice(t('studio.linkNoteSuccess', { note: activeFile.basename, task: task.title }))
+            })
+          )
+        }, true)
+      }
+    })
+
+    this.addCommand({
+      id: 'export-view-svg',
+      name: t('commands.exportViewSvg'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope?.primary) return false
+        if (checking) return true
+        safeAsync(async () => {
+          await exportGanttAsSvg(this, view)
+        })()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'copy-mermaid',
+      name: t('commands.copyMermaid'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        if (!view?.projectScope) return false
+        if (checking) return true
+        safeAsync(async () => {
+          if (view.projectScope) await copyMermaidGantt(view.projectScope)
+        })()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'shift-project',
+      name: t('commands.shiftProject'),
+      checkCallback: (checking: boolean) => {
+        const view = this.app.workspace.getActiveViewOfType(ProjectView)
+        const primary = view?.projectScope?.primary
+        if (!primary) return false
+        if (checking) return true
+        safeAsync(() => promptAndShiftProject(this, primary, async () => view.redraw()))()
+        return true
+      }
+    })
+
+    this.addCommand({
+      id: 'import-checklist',
+      name: t('commands.importChecklist'),
+      callback: () => {
+        const mdView = this.app.workspace.getActiveViewOfType(MarkdownView)
+        const file = mdView?.file ?? this.app.workspace.getActiveFile()
+        if (!file) {
+          this.showNotice(t('studio.linkNoteNoActive'))
+          return
+        }
+        this.pickProject((project) => {
+          safeAsync(async () => {
+            const selection = mdView?.editor?.getSelection()
+            const content = selection?.trim() ? selection : await this.app.vault.cachedRead(file)
+            await importChecklistFromActiveNote(this, project, file, content)
+          })()
+        }, true)
+      }
+    })
+
+    this.registerMarkdownCodeBlockProcessor('ganttra', (source, el, ctx) => {
+      renderGanttraCodeBlock(this, source, el, ctx)
+    })
+
     this.addSettingTab(new PMSettingTab(this.app, this))
+    this.linkedNoteBanner.register()
     this.notifier.start()
     this.autoArchiver.start()
     this.idRepair.start()
   }
 
   onunload(): void {
+    this.linkedNoteBanner?.destroy()
     this.notifier.stop()
     void this.localApi.stop()
   }

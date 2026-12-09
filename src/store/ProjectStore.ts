@@ -1290,10 +1290,18 @@ export class ProjectStore implements TaskSource {
   }
 
   async moveTask(project: Project, taskId: string, newParentId: string | null): Promise<void> {
+    if (taskId === newParentId) return
     const task = findTaskById(project, taskId)
     if (!task) return
+    if (newParentId && flattenTasks(task.subtasks).some((f) => f.task.id === newParentId)) {
+      return
+    }
     const oldParentId = findParentId(project, taskId)
+    if (oldParentId === newParentId) return
     deleteTaskFromTree(project.tasks, taskId)
+    if (task.type !== 'milestone') {
+      task.type = newParentId ? 'subtask' : 'task'
+    }
     addTaskToTree(project.tasks, task, newParentId)
     indexSetParent(project, taskId, newParentId)
     // The moved task's Parent link and both parents' Subtasks lists live in the body.

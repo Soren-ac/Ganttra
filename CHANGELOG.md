@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Embed interactive project timelines in notes with `ganttra` code blocks.
+- Pan and zoom the Gantt canvas, edit progress directly on task bars, nest tasks by dragging, and shift schedules in bulk.
+- Filter by assignee, priority, tag, and milestones, and find overdue tasks from the project toolbar.
+- Work with linked project notes, start from project templates or a localized sample, and import tasks from Markdown checklists.
+- Export Gantt views to PNG, SVG, or HTML, export schedules to iCalendar, and copy Mermaid diagrams and Markdown reports.
+
 ## 0.1.2
 
 - Show parent tasks as full-height Gantt bars with rolled-up dates and progress.

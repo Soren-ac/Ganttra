@@ -36,6 +36,7 @@
     0 4px 12px -2px rgba(0, 0, 0, 0.09), 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 1px var(--pm-border-default);
   --pm-shadow-popover: 0 10px 28px -4px rgba(0, 0, 0, 0.13), 0 2px 6px -1px rgba(0, 0, 0, 0.06);
   --pm-shadow-fab: 0 6px 18px -2px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.12);
+  --pm-surface-rim: inset 0 1px 0 rgba(255, 255, 255, 0.72);
 
   /* 4px / 8px spacing scale */
   --pm-space-1: 4px;
@@ -65,14 +66,15 @@
 
   /* Gantt canvas surface tokens */
   --pm-gantt-band-even: transparent;
-  --pm-gantt-band-odd: rgba(15, 23, 42, 0.022);
-  --pm-gantt-weekend: rgba(15, 23, 42, 0.025);
-  --pm-gantt-weekend-header: rgba(15, 23, 42, 0.04);
+  --pm-gantt-band-odd: rgba(15, 23, 42, 0.018);
+  --pm-gantt-weekend: rgba(15, 23, 42, 0.02);
+  --pm-gantt-weekend-header: rgba(15, 23, 42, 0.032);
   --pm-gantt-handle: rgba(255, 255, 255, 0.12);
   --pm-gantt-handle-hover: rgba(255, 255, 255, 0.32);
   --pm-gantt-handle-active: rgba(255, 255, 255, 0.52);
+  --pm-gantt-bar-sheen: rgba(255, 255, 255, 0.28);
   --pm-gantt-bar-label: rgba(255, 255, 255, 0.95);
-  --pm-gantt-bar-shadow: 0 1px 2px rgba(0, 0, 0, 0.65), 0 0 4px rgba(0, 0, 0, 0.4);
+  --pm-gantt-bar-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.34);
 }
 
 .theme-dark .pm-root,
@@ -97,10 +99,13 @@
   --pm-shadow-popover:
     0 18px 42px -6px rgba(0, 0, 0, 0.62), 0 4px 12px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --pm-shadow-fab: 0 8px 22px -2px rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.32);
+  --pm-surface-rim: inset 0 1px 0 rgba(255, 255, 255, 0.065);
 
-  --pm-gantt-band-odd: rgba(255, 255, 255, 0.018);
-  --pm-gantt-weekend: rgba(255, 255, 255, 0.022);
-  --pm-gantt-weekend-header: rgba(255, 255, 255, 0.04);
+  --pm-gantt-band-odd: rgba(255, 255, 255, 0.015);
+  --pm-gantt-weekend: rgba(255, 255, 255, 0.018);
+  --pm-gantt-weekend-header: rgba(255, 255, 255, 0.032);
+  --pm-gantt-bar-sheen: rgba(255, 255, 255, 0.16);
+  --pm-gantt-bar-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.42);
 }
 
 .pm-root {

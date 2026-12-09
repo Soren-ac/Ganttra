@@ -126,6 +126,23 @@ describe('task round-trip', () => {
     expect(foreignFrontmatter(parsed.frontmatter, TASK_FRONTMATTER_KEYS)).toEqual({})
   })
 
+  it('preserves baselineStart and baselineDue without leaking to foreign frontmatter', () => {
+    const original = makeTask({
+      id: 'task-baseline',
+      start: '2026-06-05',
+      due: '2026-06-12',
+      baselineStart: '2026-06-01',
+      baselineDue: '2026-06-08'
+    })
+    const md = serializeTask(original, makeProject('Test', 'Projects/Test.md'), null, [], refs)
+    const parsed = parseFrontmatter(md)
+    if (parsed.kind !== 'frontmatter') throw new Error('frontmatter missing')
+    const { task } = hydrateTaskFromFile(parsed.frontmatter, parsed.body, 'Projects/Test/_tasks/task-baseline.md')
+    expect(task.baselineStart).toBe('2026-06-01')
+    expect(task.baselineDue).toBe('2026-06-08')
+    expect(foreignFrontmatter(parsed.frontmatter, TASK_FRONTMATTER_KEYS)).toEqual({})
+  })
+
   it('preserves a milestone type and empty start', () => {
     const original = makeTask({ id: 'm-1', type: 'milestone', start: '', due: '2026-05-01' })
     const { task } = roundTripTask(original)
@@ -568,5 +585,20 @@ describe('foreign frontmatter', () => {
       status: 'done',
       uuid: 'x'
     })
+  })
+
+  it('normalizes legacy recurrence format and preserves project phases without leaking foreign keys', () => {
+    const legacyParsed = hydrateTaskFromFile(
+      { id: 't-legacy', title: 'Weekly Sync', recurrence: { frequency: 'weekly', interval: 2 } },
+      '',
+      'Projects/P_tasks/legacy.md'
+    )
+    expect(legacyParsed.task.recurrence).toEqual({ interval: 'weekly', every: 2 })
+
+    const project = makeProject('Phased', 'Projects/Phased.md')
+    project.phases = [{ id: 'ph1', title: 'Sprint 1', start: '2026-12-01', end: '2026-12-14', color: '#8b5cf6' }]
+    const rt = roundTripProject(project)
+    expect(rt.project.phases).toEqual(project.phases)
+    expect(foreignFrontmatter(rt.frontmatter, PROJECT_FRONTMATTER_KEYS)).toEqual({})
   })
 })

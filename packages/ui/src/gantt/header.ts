@@ -225,6 +225,17 @@ function renderMonthBands(g: SVGGElement, y: number, h: number, ctx: GanttCanvas
         class: (monthStart.month - 1) % 2 === 0 ? 'pm-gantt-band-even' : 'pm-gantt-band-odd'
       })
     )
+    if (x1 > 0) {
+      g.appendChild(
+        svgEl('line', {
+          x1,
+          y1: y,
+          x2: x1,
+          y2: y + h,
+          class: 'pm-gantt-header-band-tick'
+        })
+      )
+    }
     const text = svgEl('text', {
       x: x1 + 6,
       y: y + h - 6,
@@ -251,6 +262,17 @@ function renderYearBands(g: SVGGElement, y: number, h: number, ctx: GanttCanvas)
         class: date.year % 2 === 0 ? 'pm-gantt-band-even' : 'pm-gantt-band-odd'
       })
     )
+    if (x1 > 0) {
+      g.appendChild(
+        svgEl('line', {
+          x1,
+          y1: y,
+          x2: x1,
+          y2: y + h,
+          class: 'pm-gantt-header-band-tick'
+        })
+      )
+    }
     const text = svgEl('text', {
       x: x1 + 6,
       y: y + h - 6,

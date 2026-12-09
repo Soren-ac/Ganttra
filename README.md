@@ -1,38 +1,48 @@
-<img src="assets/ganttra-logo.svg" alt="Ganttra logo" width="112">
+<div align="center">
+
+<img src="assets/ganttra-logo.svg" alt="Ganttra" width="116" />
 
 # Ganttra
 
-Gantt project planning for Obsidian. Ganttra stores projects and tasks as Markdown notes and brings them together in a timeline inside your vault.
+**A Gantt-first project planning studio for Obsidian, backed by plain Markdown notes.**
 
-[简体中文](README.zh-CN.md)
+English | [简体中文](README.zh-CN.md)
 
-## What you can do
+</div>
 
-- Plan tasks, milestones, and dependencies on a Gantt timeline.
-- Inspect the critical path, adjust dates on the timeline, and edit task details in place.
-- Link existing vault notes to a task or create related documents from the task inspector.
-- Organize work with subtasks, statuses, priorities, assignees, and custom fields.
-- Export a project view as a standalone HTML file.
+Ganttra turns your Obsidian vault into an interactive Gantt studio while keeping every project, task, dependency, and related document stored in human-readable Markdown notes.
+
+## Highlights
+
+- **Gantt-first Studio**: Direct bar dragging, edge resizing, on-bar progress scrubbing, dependency link dots, critical path highlighting, and full parent-subtree shifting.
+- **Fluid Canvas Navigation**: Hold `Space` + drag (or middle-mouse drag) to pan smoothly; use `Ctrl/Cmd` + mouse wheel for flicker-free adaptive zooming across Day → Week → Month → Quarter scales; click **Fit** to frame the entire project.
+- **Drag-to-Nest Subtasks**: Drag any task onto the middle of another task in the left rail to nest it directly as a subtask, or drop above/below or onto the header to reorder and promote.
+- **Task-Linked Related Documents**: Create new notes inside `_docs/` or link existing vault notes directly from the slide-over inspector drawer — sorted newest first with native Obsidian hover preview and reverse active-note linking.
+- **Embeddable `ganttra` Code Blocks**: Embed live, clickable project timelines inside any Markdown note (`project`, `scale`, `filter`, `height`).
+- **Focused Filtering & Reporting**: 1-click overdue badge, multi-facet filter popover (priority, assignee, tag, milestones), PNG snapshot export, Markdown progress summary copy, and standalone HTML export.
+- **Built for Bilingual Workflows**: Full English and Simplified Chinese UI (`en` / `zh`), plus a one-click localized sample project generator.
 
 ## Install
 
-Ganttra requires Obsidian 1.13 or later. Download `main.js`, `manifest.json`, and `styles.css` from the [latest GitHub release](https://github.com/Soren-ac/Ganttra/releases/latest) and place the files in `<vault>/.obsidian/plugins/ganttra/`. Reload Obsidian, enable **Ganttra** under **Settings → Community plugins**, and open it from the crystal icon in the ribbon.
+Requires **Obsidian 1.13** or newer.
+
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest GitHub release](https://github.com/Soren-ac/Ganttra/releases/latest) into `<vault>/.obsidian/plugins/ganttra/`.
+2. Reload Obsidian and enable **Ganttra** under **Settings → Community plugins**.
+3. Click the faceted crystal Gantt icon in the left ribbon (or run **Ganttra: Create sample project**).
 
 ### Build from source
 
-Building from source requires Node.js 24 or later and pnpm.
+Requires Node.js 24+ and pnpm:
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Use the three generated plugin files for the same manual installation.
-
 ## Documentation
 
-- [Local API and MCP](docs/api.md) for desktop integrations.
-- [TaskNotes integration](docs/tasknotes.md) for importing and editing tasks.
+- [Local HTTP & MCP API](docs/api.md) for desktop agent integration.
+- [TaskNotes Integration](docs/tasknotes.md) for importing and syncing notes.
 - [Changelog](CHANGELOG.md) for version history.
 
 Ganttra is distributed under the [MIT License](LICENSE).

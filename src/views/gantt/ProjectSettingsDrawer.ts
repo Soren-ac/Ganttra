@@ -1,6 +1,6 @@
 import { setIcon } from 'obsidian'
 import type PMPlugin from '#main'
-import { type Project, displayName, t } from '@ganttra/core'
+import { type Project, type ProjectPhase, addDays, displayName, makeId, t, today } from '@ganttra/core'
 import { Avatar, renderIconControl, safeAsync } from '@ganttra/ui'
 import { matchPersonNotes, personColor } from '#store'
 import { confirmDialog } from '#ui/ModalFactory'
@@ -217,6 +217,62 @@ export class ProjectSettingsDrawer {
         await this.plugin.store.updateProject(project, {
           teamMembers: [...project.teamMembers, stored]
         })
+        await this.callbacks.onRefresh()
+      })
+    )
+
+    // Phases & Sprints
+    const phasesSec = body.createDiv('pm-inspector-sec')
+    phasesSec.createDiv({ cls: 'pm-inspector-label', text: t('gantt.phasesHeading') })
+    const curPhases: ProjectPhase[] = project.phases ?? []
+    if (curPhases.length) {
+      const pList = phasesSec.createDiv('pm-phase-list')
+      for (const ph of curPhases) {
+        const row = pList.createDiv('pm-phase-row')
+        row.createSpan('pm-inspector-pill-dot').style.setProperty('--pm-pill-color', ph.color)
+        row.createSpan({ cls: 'pm-phase-title', text: ph.title })
+        row.createSpan({ cls: 'pm-phase-dates', text: `${ph.start} → ${ph.end}` })
+        const rm = row.createEl('button', {
+          cls: 'pm-inspector-tag-rm',
+          text: '×',
+          attr: { type: 'button', 'aria-label': t('common.remove') }
+        })
+        rm.addEventListener(
+          'click',
+          safeAsync(async () => {
+            const next = curPhases.filter((x) => x.id !== ph.id)
+            await this.plugin.store.updateProject(project, { phases: next })
+            await this.callbacks.onRefresh()
+          })
+        )
+      }
+    }
+    const phaseForm = phasesSec.createDiv('pm-phase-add')
+    const pTitle = phaseForm.createEl('input', {
+      type: 'text',
+      cls: 'pm-inspector-inline-input',
+      placeholder: t('gantt.phaseTitlePlaceholder')
+    })
+    const pDates = phaseForm.createDiv('pm-phase-date-row')
+    const defStart = today().toString()
+    const pStart = pDates.createEl('input', { type: 'date', cls: 'pm-inspector-date', value: defStart })
+    const pEnd = pDates.createEl('input', { type: 'date', cls: 'pm-inspector-date', value: addDays(defStart, 13) })
+    const pBtn = pDates.createEl('button', {
+      cls: 'pm-chip-btn pm-chip-btn--outline',
+      text: t('gantt.phaseAdd'),
+      attr: { type: 'button' }
+    })
+    pBtn.addEventListener(
+      'click',
+      safeAsync(async () => {
+        const title = pTitle.value.trim()
+        if (!title || !pStart.value || !pEnd.value) return
+        const color = JEWEL_SWATCHES[curPhases.length % JEWEL_SWATCHES.length]
+        const next: ProjectPhase[] = [
+          ...curPhases,
+          { id: makeId(), title, start: pStart.value, end: pEnd.value, color }
+        ]
+        await this.plugin.store.updateProject(project, { phases: next })
         await this.callbacks.onRefresh()
       })
     )
