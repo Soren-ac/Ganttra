@@ -253,13 +253,15 @@ export class ProjectSettingsDrawer {
       cls: 'pm-inspector-inline-input',
       placeholder: t('gantt.phaseTitlePlaceholder')
     })
-    const pDates = phaseForm.createDiv('pm-phase-date-row')
+    const pDates = phaseForm.createDiv('pm-inspector-dates')
     const defStart = today().toString()
     const pStart = pDates.createEl('input', { type: 'date', cls: 'pm-inspector-date', value: defStart })
+    pDates.createSpan({ cls: 'pm-inspector-date-arrow', text: '→' })
     const pEnd = pDates.createEl('input', { type: 'date', cls: 'pm-inspector-date', value: addDays(defStart, 13) })
-    const pBtn = pDates.createEl('button', {
-      cls: 'pm-chip-btn pm-chip-btn--outline',
-      text: t('gantt.phaseAdd'),
+    const pActions = phaseForm.createDiv('pm-phase-add-actions')
+    const pBtn = pActions.createEl('button', {
+      cls: 'pm-inspector-mini-toggle pm-phase-add-btn',
+      text: `+ ${t('gantt.phaseAdd')}`,
       attr: { type: 'button' }
     })
     pBtn.addEventListener(
@@ -277,21 +279,6 @@ export class ProjectSettingsDrawer {
       })
     )
 
-    // Archive toggle
-    const archSec = body.createDiv('pm-inspector-sec')
-    const archBtn = archSec.createEl('button', {
-      cls: 'pm-chip-btn pm-chip-btn--outline',
-      text: project.archived ? t('studio.projectUnarchive') : t('studio.projectArchive'),
-      attr: { type: 'button' }
-    })
-    archBtn.addEventListener(
-      'click',
-      safeAsync(async () => {
-        await this.plugin.store.updateProject(project, { archived: !project.archived })
-        await this.callbacks.onRefresh()
-      })
-    )
-
     // Footer
     const foot = this.el.createDiv('pm-inspector-foot')
     const openBtn = foot.createEl('button', {
@@ -303,6 +290,18 @@ export class ProjectSettingsDrawer {
       'click',
       safeAsync(async () => {
         await this.plugin.openAsMarkdown(project.filePath)
+      })
+    )
+    const archBtn = foot.createEl('button', {
+      cls: 'pm-chip-btn pm-chip-btn--outline',
+      text: project.archived ? t('studio.projectUnarchive') : t('studio.projectArchive'),
+      attr: { type: 'button' }
+    })
+    archBtn.addEventListener(
+      'click',
+      safeAsync(async () => {
+        await this.plugin.store.updateProject(project, { archived: !project.archived })
+        await this.callbacks.onRefresh()
       })
     )
     foot.createDiv('pm-footer-spacer')

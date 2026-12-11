@@ -18,7 +18,7 @@
   --pm-surface-hover: var(--background-modifier-hover);
 
   /* Hairline borders & accent states */
-  --pm-border-subtle: color-mix(in srgb, var(--background-modifier-border) 58%, transparent);
+  --pm-border-subtle: color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
   --pm-border-default: var(--background-modifier-border);
   --pm-border-strong: var(--background-modifier-border-hover);
   --pm-ghost-border: rgba(0, 0, 0, 0.07);
@@ -66,15 +66,15 @@
 
   /* Gantt canvas surface tokens */
   --pm-gantt-band-even: transparent;
-  --pm-gantt-band-odd: rgba(15, 23, 42, 0.018);
-  --pm-gantt-weekend: rgba(15, 23, 42, 0.02);
-  --pm-gantt-weekend-header: rgba(15, 23, 42, 0.032);
-  --pm-gantt-handle: rgba(255, 255, 255, 0.12);
-  --pm-gantt-handle-hover: rgba(255, 255, 255, 0.32);
-  --pm-gantt-handle-active: rgba(255, 255, 255, 0.52);
-  --pm-gantt-bar-sheen: rgba(255, 255, 255, 0.28);
-  --pm-gantt-bar-label: rgba(255, 255, 255, 0.95);
-  --pm-gantt-bar-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.34);
+  --pm-gantt-band-odd: rgba(15, 23, 42, 0.024);
+  --pm-gantt-weekend: rgba(15, 23, 42, 0.032);
+  --pm-gantt-weekend-header: rgba(15, 23, 42, 0.05);
+  --pm-gantt-handle: rgba(15, 23, 42, 0.08);
+  --pm-gantt-handle-hover: rgba(15, 23, 42, 0.2);
+  --pm-gantt-handle-active: rgba(15, 23, 42, 0.36);
+  --pm-gantt-bar-sheen: rgba(255, 255, 255, 0.55);
+  --pm-gantt-bar-label: var(--text-normal);
+  --pm-gantt-bar-shadow: none;
 }
 
 .theme-dark .pm-root,
@@ -104,8 +104,12 @@
   --pm-gantt-band-odd: rgba(255, 255, 255, 0.015);
   --pm-gantt-weekend: rgba(255, 255, 255, 0.018);
   --pm-gantt-weekend-header: rgba(255, 255, 255, 0.032);
+  --pm-gantt-handle: rgba(255, 255, 255, 0.12);
+  --pm-gantt-handle-hover: rgba(255, 255, 255, 0.3);
+  --pm-gantt-handle-active: rgba(255, 255, 255, 0.5);
   --pm-gantt-bar-sheen: rgba(255, 255, 255, 0.16);
-  --pm-gantt-bar-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.42);
+  --pm-gantt-bar-label: rgba(255, 255, 255, 0.96);
+  --pm-gantt-bar-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.45);
 }
 
 .pm-root {

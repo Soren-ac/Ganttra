@@ -267,14 +267,14 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: var(--text-faint);
+  color: var(--text-muted);
   background: var(--pm-surface-hover);
   padding: 1px 5px;
   border-radius: var(--pm-radius-xs);
 }
 .pm-note-suggest-path {
   font-size: 11px;
-  color: var(--text-faint);
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -309,9 +309,12 @@
 
 .pm-gantt-bar-aside {
   font-size: var(--font-ui-smaller);
-  fill: var(--text-muted);
+  fill: color-mix(in srgb, var(--text-normal) 72%, var(--text-muted));
   dominant-baseline: central;
   pointer-events: none;
+}
+.theme-dark .pm-gantt-bar-aside {
+  fill: var(--text-muted);
 }
 
 /* Shared primitives: checkboxes, chip buttons, chips, avatars, progress bars */
@@ -497,6 +500,12 @@ button.pm-chip-btn--active:hover {
     transform var(--pm-duration-fast) var(--pm-ease-standard);
 }
 .pm-chip--solid {
+  color: color-mix(in srgb, var(--pm-chip-color) 76%, var(--text-normal));
+  background: color-mix(in srgb, var(--pm-chip-color) 13%, transparent);
+  border-color: color-mix(in srgb, var(--pm-chip-color) 28%, transparent);
+}
+.theme-dark .pm-chip--solid {
+  color: var(--pm-chip-color);
   background: color-mix(in srgb, var(--pm-chip-color) 11%, transparent);
   border-color: color-mix(in srgb, var(--pm-chip-color) 22%, transparent);
 }

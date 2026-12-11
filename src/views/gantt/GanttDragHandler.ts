@@ -260,9 +260,30 @@ const HANDLE_W = 8
 
 /** Keeps the label, sheen, handles, and progress overlay on the bar while it resizes. */
 function repositionBarChildren(barGroup: SVGGElement, newX: number, newW: number): void {
+  const barRect = barGroup.querySelector('.pm-gantt-bar')
+  const hatch = barGroup.querySelector('.pm-gantt-bar-hatch')
+  if (hatch) {
+    hatch.setAttribute('x', String(newX))
+    hatch.setAttribute('width', String(newW))
+  }
+
+  const glyph = barGroup.querySelector('.pm-gantt-bar-priority-glyph')
+  if (glyph && barRect) {
+    if (newW < 20) {
+      glyph.setAttribute('visibility', 'hidden')
+    } else {
+      glyph.removeAttribute('visibility')
+      const barY = Number(barRect.getAttribute('y') ?? 0)
+      const barH = Number(barRect.getAttribute('height') ?? 30)
+      const gx = newW > 55 ? newX + 9 : newX + (newW - 9) / 2
+      const gy = barY + (barH - 9) / 2
+      glyph.setAttribute('transform', `translate(${gx}, ${gy})`)
+    }
+  }
+
   const label = barGroup.querySelector('.pm-gantt-bar-label')
   if (label) {
-    label.setAttribute('x', String(newX + 8))
+    label.setAttribute('x', String(newX + (glyph ? 22 : 10)))
     if (newW <= 55) {
       label.setAttribute('visibility', 'hidden')
     } else {

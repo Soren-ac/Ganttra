@@ -105,11 +105,16 @@ export class ProjectDocsDrawer {
 
     this.el.empty()
 
+    const allDocs = this.collectDocs(scope)
+
     const head = this.el.createDiv('pm-inspector-head')
     const crumb = head.createDiv('pm-inspector-crumb')
     const icon = crumb.createSpan('pm-docs-head-icon')
     setIcon(icon, 'files')
     crumb.createSpan({ cls: 'pm-inspector-proj-name', text: t('studio.docsHubTitle') })
+    if (allDocs.length) {
+      crumb.createSpan({ cls: 'pm-inspector-count', text: String(allDocs.length) })
+    }
 
     const closeBtn = head.createEl('button', {
       cls: 'clickable-icon pm-inspector-close',
@@ -129,7 +134,6 @@ export class ProjectDocsDrawer {
     })
     const listEl = body.createDiv('pm-docs-list')
 
-    const allDocs = this.collectDocs(scope)
     const renderList = () => {
       listEl.empty()
       const q = this.filterText.trim().toLowerCase()

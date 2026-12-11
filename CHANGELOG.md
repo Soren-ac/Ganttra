@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Distinguish task priorities on Gantt bars, embedded timelines, and exports. Click a task's priority indicator in the task list to cycle through project priorities.
+- Keep the filter panel open while changing filters and show the 14-day completion total in Project Health.
+- Refine milestone styling, the task details and project settings drawers, and linked-document controls.
+
 ## 0.2.0
 
 - Embed interactive project timelines in notes with `ganttra` code blocks.

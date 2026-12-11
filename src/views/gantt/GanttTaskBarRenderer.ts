@@ -1,5 +1,5 @@
 import { Menu, Notice } from 'obsidian'
-import { type Project, type Task, addDays, t } from '@ganttra/core'
+import { type Project, type Task, addDays, getPriorityConfig, t } from '@ganttra/core'
 import {
   svgEl,
   safeAsync,
@@ -18,6 +18,7 @@ import {
   BAR_BORDER_RADIUS,
   xToDate,
   getSnapPoints,
+  resolvePriorityTier,
   snapX
 } from '@ganttra/ui'
 import { confirmDialog } from '#ui/ModalFactory'
@@ -92,6 +93,9 @@ export function renderTaskBar(g: SVGGElement, task: Task, row: number, _depth: n
     return
   }
 
+  const projectPriorities = ctx.scope.configOf(task.id).priorities
+  const priority = getPriorityConfig(projectPriorities, task.priority)
+  const priorityTier = resolvePriorityTier(task.priority, projectPriorities)
   const drawn = drawTaskBar(
     g,
     ctx,
@@ -100,7 +104,9 @@ export function renderTaskBar(g: SVGGElement, task: Task, row: number, _depth: n
     row,
     color,
     barAsideText(task, ctx.labelFields, ctx.labelSource),
-    ctx.showBaseline
+    ctx.showBaseline,
+    priority,
+    priorityTier
   )
   if (!drawn) return
   const { barGroup, rect, x, y, width, height } = drawn

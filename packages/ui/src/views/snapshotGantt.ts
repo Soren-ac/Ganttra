@@ -3,6 +3,7 @@ import {
   type Task,
   applyTaskFilterPromote,
   flattenTasks,
+  getPriorityConfig,
   shownFields,
   today,
   t
@@ -18,7 +19,8 @@ import {
   drawMilestoneDiamond,
   drawMilestoneLabels,
   drawRowHover,
-  drawTaskBar
+  drawTaskBar,
+  resolvePriorityTier
 } from '../gantt/bars'
 import type { GanttCanvas } from '../gantt/canvas'
 import { renderGridLines, renderTodayLine } from '../gantt/canvas'
@@ -33,6 +35,7 @@ import {
 } from '../gantt/TimelineConfig'
 import {
   allTasks,
+  configOf,
   customFieldColumns,
   fieldCatalogOf,
   filterContextOf,
@@ -119,8 +122,23 @@ function renderBody(container: HTMLElement, model: ViewModel, granularity: Gantt
     if (!task.start && !task.due) return
     const color = barColor(canvas, statuses, task)
     drawRowHover(barsGroup, canvas, row)
-    if (task.type === 'milestone') drawMilestoneDiamond(barsGroup, canvas, task, row, color)
-    else drawTaskBar(barsGroup, canvas, statuses, task, row, color, barAsideText(task, labelFields, labelSource))
+    if (task.type === 'milestone') {
+      drawMilestoneDiamond(barsGroup, canvas, task, row, color)
+    } else {
+      const taskPriorities = configOf(model, task.id).priorities
+      drawTaskBar(
+        barsGroup,
+        canvas,
+        statuses,
+        task,
+        row,
+        color,
+        barAsideText(task, labelFields, labelSource),
+        false,
+        getPriorityConfig(taskPriorities, task.priority),
+        resolvePriorityTier(task.priority, taskPriorities)
+      )
+    }
   })
   drawDependencyArrows(canvas, rows)
   drawMilestoneLabels(canvas, statuses, rows)

@@ -15,10 +15,11 @@ import {
   locale,
   makeTask,
   parsePlainDate,
+  priorityIcon,
   t,
   today
 } from '@ganttra/core'
-import { Avatar, safeAsync } from '@ganttra/ui'
+import { Avatar, isIconName, safeAsync } from '@ganttra/ui'
 import { applySopStepsToTask, getBuiltinSopPresets, parseCustomSopChain } from '../../store/sopPresets'
 import {
   createTaskDocNote,
@@ -141,7 +142,16 @@ export class TaskInspectorDrawer {
     const crumb = head.createDiv('pm-inspector-crumb')
     crumb.createSpan({ cls: 'pm-inspector-proj-dot' }).style.setProperty('--pm-chip-color', project.color)
     crumb.createSpan({ cls: 'pm-inspector-proj-name', text: project.title })
-    crumb.createSpan({ cls: 'pm-inspector-id', text: task.id })
+    const idChip = crumb.createEl('button', {
+      cls: 'pm-inspector-id',
+      text: task.id,
+      attr: { type: 'button', title: task.id }
+    })
+    idChip.addEventListener('click', () => {
+      void navigator.clipboard?.writeText(task.id)
+      idChip.addClass('is-copied')
+      window.setTimeout(() => idChip.removeClass('is-copied'), 900)
+    })
 
     const closeBtn = head.createEl('button', {
       cls: 'clickable-icon pm-inspector-close',
@@ -210,7 +220,13 @@ export class TaskInspectorDrawer {
         attr: { type: 'button' }
       })
       btn.style.setProperty('--pm-pill-color', p.color)
-      btn.createSpan('pm-inspector-pill-dot')
+      const icon = priorityIcon(config.priorities, p.id, config.priorityIcons)
+      if (icon && isIconName(icon)) {
+        const iconEl = btn.createSpan('pm-inspector-pill-icon')
+        setIcon(iconEl, icon)
+      } else {
+        btn.createSpan('pm-inspector-pill-dot')
+      }
       btn.createSpan({ text: p.label })
       btn.addEventListener(
         'click',
@@ -430,7 +446,7 @@ export class TaskInspectorDrawer {
     }
     if (pool.size) {
       const candRow = sec.createDiv('pm-inspector-pills')
-      for (const candidate of [...pool.values()].slice(0, 6)) {
+      for (const candidate of [...pool.values()].slice(0, 4)) {
         const name = displayName(candidate)
         const addBtn = candRow.createEl('button', {
           cls: 'pm-inspector-preset-btn',
@@ -484,13 +500,14 @@ export class TaskInspectorDrawer {
   private paintSubtasksSection(body: HTMLElement, project: Project, task: Task, config: ResolvedProjectConfig): void {
     const subSec = body.createDiv('pm-inspector-sec')
     const subHead = subSec.createDiv('pm-inspector-sec-head')
-    subHead.createDiv({ cls: 'pm-inspector-label', text: t('studio.inspectorSubtasks') })
+    const labelWrap = subHead.createDiv('pm-inspector-label-group')
+    labelWrap.createDiv({ cls: 'pm-inspector-label', text: t('studio.inspectorSubtasks') })
     if (task.subtasks.length) {
       const doneSubs = task.subtasks.filter((s) => isTerminalStatus(s.status, config.statuses)).length
-      subHead.createSpan({ cls: 'pm-inspector-count', text: `${doneSubs}/${task.subtasks.length}` })
+      labelWrap.createSpan({ cls: 'pm-inspector-count', text: `${doneSubs}/${task.subtasks.length}` })
     }
     const sopToggle = subHead.createEl('button', {
-      cls: 'pm-inspector-link-doc-btn pm-sop-trigger',
+      cls: 'pm-inspector-mini-toggle pm-sop-trigger',
       text: t('sop.applyBtn'),
       attr: { type: 'button' }
     })

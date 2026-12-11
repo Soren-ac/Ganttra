@@ -991,6 +991,8 @@ export class GanttView implements SubView {
       plugin: this.plugin,
       scope: this.scope,
       statuses: this.scope.config.statuses,
+      priorities: this.scope.config.priorities,
+      priorityIcons: this.scope.config.priorityIcons,
       collapsedIds: this.collapsedIds,
       hasHierarchy: this.flatTasks.some((f) => f.depth > 0 || f.task.subtasks.length > 0),
       selectedTaskId: this.selectedTaskId,

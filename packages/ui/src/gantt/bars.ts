@@ -193,6 +193,61 @@ export function rollupTaskSpan(task: Task): RollupSpan | null {
   return { start: min, due: max, progress }
 }
 
+/** Semantic visual-weight tier derived from priority rank. */
+export type PriorityTier = 'critical' | 'high' | 'medium' | 'low'
+
+/** Maps a priority id (or project rank) to a calm 4-tier visual-weight classification. */
+export function resolvePriorityTier(priorityId: string, priorities?: readonly PriorityConfig[]): PriorityTier {
+  if (priorities && priorities.length > 0) {
+    const rank = priorities.findIndex((p) => p.id === priorityId)
+    if (rank === 0) return 'critical'
+    if (rank === 1) return 'high'
+    if (priorities.length >= 3 && rank === priorities.length - 1) return 'low'
+    if (rank >= 0) return 'medium'
+  }
+  const norm = priorityId.toLowerCase()
+  if (norm === 'critical' || norm === 'urgent') return 'critical'
+  if (norm === 'high') return 'high'
+  if (norm === 'low') return 'low'
+  return 'medium'
+}
+
+function ensurePriorityHatchPattern(svg: SVGSVGElement): void {
+  const defs = svg.querySelector('defs') ?? svg.insertBefore(svgEl('defs', {}), svg.firstChild)
+  if (defs.querySelector('#pm-priority-hatch')) return
+  const pattern = svgEl('pattern', {
+    id: 'pm-priority-hatch',
+    width: 7,
+    height: 7,
+    patternUnits: 'userSpaceOnUse',
+    patternTransform: 'rotate(-45)'
+  })
+  pattern.appendChild(
+    svgEl('line', {
+      x1: 0,
+      y1: 0,
+      x2: 0,
+      y2: 7,
+      class: 'pm-gantt-priority-hatch-line'
+    })
+  )
+  defs.appendChild(pattern)
+}
+
+function createPriorityGlyph(tier: 'critical' | 'high', gx: number, gy: number): SVGGElement {
+  const glyph = svgEl('g', {
+    class: 'pm-gantt-bar-priority-glyph',
+    transform: `translate(${gx}, ${gy})`
+  })
+  if (tier === 'critical') {
+    glyph.appendChild(svgEl('path', { d: 'M 1.2 4.6 L 4.5 1.5 L 7.8 4.6' }))
+    glyph.appendChild(svgEl('path', { d: 'M 1.2 8.0 L 4.5 4.9 L 7.8 8.0' }))
+  } else {
+    glyph.appendChild(svgEl('path', { d: 'M 1.2 6.2 L 4.5 2.8 L 7.8 6.2' }))
+  }
+  return glyph
+}
+
 /**
  * The bar itself: fill, progress, recurrence mark, label, the `aside` text past its end,
  * and tooltip. Parent tasks with subtasks render at full bar height using rolled-up span
@@ -206,7 +261,9 @@ export function drawTaskBar(
   row: number,
   color: string,
   aside = '',
-  showBaseline = false
+  showBaseline = false,
+  priority?: PriorityConfig,
+  priorityTier?: PriorityTier
 ): DrawnBar | null {
   const isParent = task.subtasks.length > 0
   const rollup = isParent ? rollupTaskSpan(task) : null
@@ -226,8 +283,12 @@ export function drawTaskBar(
   const xEnd = Math.min(canvas.cfg.totalWidth, dateToX(canvas.cfg, effectiveEnd))
   const width = Math.max(8, xEnd - x)
 
+  const tier = priorityTier ?? resolvePriorityTier(task.priority)
   const barGroup = svgEl('g', {
-    class: isParent ? 'pm-gantt-bar-group pm-gantt-bar-group--parent' : 'pm-gantt-bar-group'
+    class: isParent ? 'pm-gantt-bar-group pm-gantt-bar-group--parent' : 'pm-gantt-bar-group',
+    'data-status': task.status,
+    'data-priority': task.priority,
+    'data-priority-tier': tier
   })
   g.appendChild(barGroup)
 
@@ -259,6 +320,22 @@ export function drawTaskBar(
         fill: color,
         'fill-opacity': 0.86,
         class: isParent ? 'pm-gantt-bar-progress pm-gantt-bar-progress--parent' : 'pm-gantt-bar-progress'
+      })
+    )
+  }
+
+  if (tier === 'critical') {
+    ensurePriorityHatchPattern(canvas.svgEl)
+    barGroup.appendChild(
+      svgEl('rect', {
+        x,
+        y,
+        width,
+        height,
+        rx: radius,
+        ry: radius,
+        fill: 'url(#pm-priority-hatch)',
+        class: 'pm-gantt-bar-hatch'
       })
     )
   }
@@ -351,10 +428,18 @@ export function drawTaskBar(
     }
   }
 
+  const hasElevatedGlyph = (tier === 'critical' || tier === 'high') && width >= 20
+  if (hasElevatedGlyph) {
+    const gx = width > 55 ? x + 9 : x + (width - 9) / 2
+    const gy = y + (height - 9) / 2
+    barGroup.appendChild(createPriorityGlyph(tier, gx, gy))
+  }
+
   if (width > 55) {
-    const text = truncateBarLabel(task.title, width - 18)
+    const labelOffset = hasElevatedGlyph ? 22 : 10
+    const text = truncateBarLabel(task.title, width - (labelOffset + 8))
     if (text) {
-      const label = svgEl('text', { x: x + 10, y: y + height / 2, class: 'pm-gantt-bar-label' })
+      const label = svgEl('text', { x: x + labelOffset, y: y + height / 2, class: 'pm-gantt-bar-label' })
       label.textContent = text
       barGroup.appendChild(label)
     }
@@ -364,7 +449,7 @@ export function drawTaskBar(
   const tooltip = svgEl('title', {})
   const lines = [
     task.title,
-    `${statusConfig?.label ?? task.status} · ${task.priority}`,
+    `${statusConfig?.label ?? task.status} · ${priority?.label ?? task.priority}`,
     `${t('gantt.tooltipStart', { date: task.start || '—' })}  ${t('gantt.tooltipDue', { date: task.due || '—' })}`,
     t('gantt.tooltipProgress', { percent: effectiveProgress })
   ]
@@ -400,8 +485,6 @@ export function drawMilestoneDiamond(
   const diamond = svgEl('polygon', {
     points: `${cx},${cy - size} ${cx + size},${cy} ${cx},${cy + size} ${cx - size},${cy}`,
     fill: color,
-    stroke: 'rgba(255, 255, 255, 0.38)',
-    'stroke-width': 1,
     opacity: 0.96,
     class: 'pm-gantt-milestone',
     cursor: 'pointer'
@@ -499,8 +582,7 @@ export function drawMilestoneLabels(
         'text-anchor': 'middle',
         'dominant-baseline': 'central',
         'data-task-id': task.id,
-        class: 'pm-gantt-milestone-label',
-        fill: color
+        class: 'pm-gantt-milestone-label'
       })
       label.textContent = clipped
       canvas.headerSvgEl.appendChild(label)

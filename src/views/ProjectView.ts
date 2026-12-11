@@ -38,7 +38,6 @@ import { copyProgressMarkdown, copyWeeklyReportMarkdown } from '../export/export
 import { copyMermaidGantt, exportGanttAsSvg } from '../export/exportMermaidSvg'
 import { exportGanttAsPng } from '../export/exportPng'
 import { exportViewAsHtml } from '../export/exportView'
-import { setAllCollapsed } from './collapse'
 import { formatGanttraCodeBlock } from './ganttBlockOptions'
 import { type GanttGroupBy, type GanttSortBy, computeHealthStats, findConflictPatches } from './gantt/ganttPlanning'
 import { GanttView } from './gantt/GanttView'
@@ -666,12 +665,19 @@ export class ProjectView extends ItemView {
     const primaryScope = scope.primary
     if (primaryScope) {
       const viewsAnchor = rightSide.createDiv('pm-studio-filter-anchor')
+      const viewCount = primaryScope.savedViews.length
       const viewsBtn = viewsAnchor.createEl('button', {
-        cls: `pm-studio-filter-btn ${primaryScope.savedViews.length ? '' : ''}`,
+        cls: 'pm-studio-filter-btn',
         attr: { type: 'button', title: t('gantt.savedViews') }
       })
       setIcon(viewsBtn.createSpan('pm-studio-filter-icon'), 'bookmark')
       viewsBtn.createSpan({ text: t('gantt.savedViews') })
+      if (viewCount > 0) {
+        viewsBtn.createSpan({
+          cls: 'pm-studio-filter-badge pm-studio-filter-badge--subtle',
+          text: String(viewCount)
+        })
+      }
       viewsBtn.addEventListener('click', (e: MouseEvent) => {
         e.stopPropagation()
         this.toggleSavedViewsPopover(viewsAnchor, primaryScope)
@@ -944,31 +950,6 @@ export class ProjectView extends ItemView {
       menu.addSeparator()
       menu.addItem((item) =>
         item
-          .setTitle(t('gantt.collapseAll'))
-          .setIcon('chevrons-down-up')
-          .onClick(
-            safeAsync(async () => {
-              setAllCollapsed(this.plugin.settings, scope.projects, true)
-              await this.plugin.saveSettings()
-              this.ganttView?.refresh()
-            })
-          )
-      )
-      menu.addItem((item) =>
-        item
-          .setTitle(t('gantt.expandAll'))
-          .setIcon('chevrons-up-down')
-          .onClick(
-            safeAsync(async () => {
-              setAllCollapsed(this.plugin.settings, scope.projects, false)
-              await this.plugin.saveSettings()
-              this.ganttView?.refresh()
-            })
-          )
-      )
-      menu.addSeparator()
-      menu.addItem((item) =>
-        item
           .setTitle(t('commands.createSampleProject'))
           .setIcon('sparkles')
           .onClick(
@@ -991,115 +972,135 @@ export class ProjectView extends ItemView {
     this.closePopovers()
 
     const pop = anchorEl.createDiv('pm-studio-filter-pop')
-    const applyChange = () => {
-      this.rebuildFilter()
-      this.ganttView?.setQuery(this.query)
-      this.renderHeader()
-      const nextAnchor = this.studioHeaderEl.querySelector<HTMLElement>('.pm-studio-filter-anchor')
-      if (nextAnchor) this.toggleFilterPopover(nextAnchor, scope)
+    const syncTrigger = () => {
+      const count = countFacetFilter(this.facetFilter)
+      const btn = anchorEl.querySelector<HTMLButtonElement>('.pm-studio-filter-btn')
+      if (!btn) return
+      btn.toggleClass('is-active', count > 0)
+      let badge = btn.querySelector<HTMLElement>('.pm-studio-filter-badge')
+      if (count > 0) {
+        if (!badge) badge = btn.createSpan('pm-studio-filter-badge')
+        badge.setText(String(count))
+      } else {
+        badge?.remove()
+      }
     }
 
-    const header = pop.createDiv('pm-studio-pop-head')
-    header.createSpan({ cls: 'pm-inspector-label', text: t('studio.filterBtn') })
-    if (countFacetFilter(this.facetFilter) > 0) {
-      const clearBtn = header.createEl('button', {
-        cls: 'pm-inspector-mini-toggle',
-        text: t('studio.filterClear'),
-        attr: { type: 'button' }
-      })
-      clearBtn.addEventListener('click', () => {
-        this.facetFilter = emptyFacetFilter()
+    const renderPopContent = () => {
+      const scrollTop = pop.scrollTop
+      pop.empty()
+
+      const applyChange = () => {
         this.rebuildFilter()
         this.ganttView?.setQuery(this.query)
-        this.renderHeader()
-      })
-    }
+        syncTrigger()
+        renderPopContent()
+      }
 
-    // Quick toggles: Overdue & Milestones
-    const toggleGroup = pop.createDiv('pm-studio-filter-pills')
-    const overdueBtn = toggleGroup.createEl('button', {
-      cls: `pm-inspector-preset-btn ${this.facetFilter.overdue ? 'is-active' : ''}`,
-      text: t('studio.filterOverdue'),
-      attr: { type: 'button' }
-    })
-    overdueBtn.addEventListener('click', () => {
-      this.facetFilter.overdue = !this.facetFilter.overdue
-      applyChange()
-    })
-    const milestoneBtn = toggleGroup.createEl('button', {
-      cls: `pm-inspector-preset-btn ${this.facetFilter.milestonesOnly ? 'is-active' : ''}`,
-      text: t('studio.filterMilestones'),
-      attr: { type: 'button' }
-    })
-    milestoneBtn.addEventListener('click', () => {
-      this.facetFilter.milestonesOnly = !this.facetFilter.milestonesOnly
-      applyChange()
-    })
+      const header = pop.createDiv('pm-studio-pop-head')
+      header.createSpan({ cls: 'pm-inspector-label', text: t('studio.filterBtn') })
+      if (countFacetFilter(this.facetFilter) > 0) {
+        const clearBtn = header.createEl('button', {
+          cls: 'pm-inspector-mini-toggle',
+          text: t('studio.filterClear'),
+          attr: { type: 'button' }
+        })
+        clearBtn.addEventListener('click', () => {
+          this.facetFilter = emptyFacetFilter()
+          applyChange()
+        })
+      }
 
-    // Priority pills
-    const priGroup = pop.createDiv('pm-studio-filter-group')
-    priGroup.createDiv({ cls: 'pm-inspector-label', text: t('studio.inspectorPriority') })
-    const priPills = priGroup.createDiv('pm-studio-filter-pills')
-    for (const p of scope.config.priorities) {
-      const active = this.facetFilter.priorities.includes(p.id)
-      const btn = priPills.createEl('button', {
-        cls: `pm-inspector-pill ${active ? 'is-active' : ''}`,
+      // Quick toggles: Overdue & Milestones
+      const toggleGroup = pop.createDiv('pm-studio-filter-pills')
+      const overdueBtn = toggleGroup.createEl('button', {
+        cls: `pm-inspector-preset-btn ${this.facetFilter.overdue ? 'is-active' : ''}`,
+        text: t('studio.filterOverdue'),
         attr: { type: 'button' }
       })
-      btn.style.setProperty('--pm-pill-color', p.color)
-      btn.createSpan('pm-inspector-pill-dot')
-      btn.createSpan({ text: p.label })
-      btn.addEventListener('click', () => {
-        this.facetFilter.priorities = active
-          ? this.facetFilter.priorities.filter((id) => id !== p.id)
-          : [...this.facetFilter.priorities, p.id]
+      overdueBtn.addEventListener('click', () => {
+        this.facetFilter.overdue = !this.facetFilter.overdue
         applyChange()
       })
-    }
+      const milestoneBtn = toggleGroup.createEl('button', {
+        cls: `pm-inspector-preset-btn ${this.facetFilter.milestonesOnly ? 'is-active' : ''}`,
+        text: t('studio.filterMilestones'),
+        attr: { type: 'button' }
+      })
+      milestoneBtn.addEventListener('click', () => {
+        this.facetFilter.milestonesOnly = !this.facetFilter.milestonesOnly
+        applyChange()
+      })
 
-    // Assignee pills
-    const assignees = collectAllAssignees(scope.tasks(), [], personKeyer(this.plugin.app))
-    if (assignees.length) {
-      const whoGroup = pop.createDiv('pm-studio-filter-group')
-      whoGroup.createDiv({ cls: 'pm-inspector-label', text: t('studio.inspectorAssignees') })
-      const whoPills = whoGroup.createDiv('pm-studio-filter-pills')
-      for (const person of assignees.slice(0, 12)) {
-        const active = this.facetFilter.assignees.includes(person)
-        const btn = whoPills.createEl('button', {
-          cls: `pm-inspector-preset-btn ${active ? 'is-active' : ''}`,
-          text: displayName(person),
+      // Priority pills
+      const priGroup = pop.createDiv('pm-studio-filter-group')
+      priGroup.createDiv({ cls: 'pm-inspector-label', text: t('studio.inspectorPriority') })
+      const priPills = priGroup.createDiv('pm-studio-filter-pills')
+      for (const p of scope.config.priorities) {
+        const active = this.facetFilter.priorities.includes(p.id)
+        const btn = priPills.createEl('button', {
+          cls: `pm-inspector-pill ${active ? 'is-active' : ''}`,
           attr: { type: 'button' }
         })
+        btn.style.setProperty('--pm-pill-color', p.color)
+        btn.createSpan('pm-inspector-pill-dot')
+        btn.createSpan({ text: p.label })
         btn.addEventListener('click', () => {
-          this.facetFilter.assignees = active
-            ? this.facetFilter.assignees.filter((x) => x !== person)
-            : [...this.facetFilter.assignees, person]
+          this.facetFilter.priorities = active
+            ? this.facetFilter.priorities.filter((id) => id !== p.id)
+            : [...this.facetFilter.priorities, p.id]
           applyChange()
         })
       }
+
+      // Assignee pills
+      const assignees = collectAllAssignees(scope.tasks(), [], personKeyer(this.plugin.app))
+      if (assignees.length) {
+        const whoGroup = pop.createDiv('pm-studio-filter-group')
+        whoGroup.createDiv({ cls: 'pm-inspector-label', text: t('studio.inspectorAssignees') })
+        const whoPills = whoGroup.createDiv('pm-studio-filter-pills')
+        for (const person of assignees.slice(0, 12)) {
+          const active = this.facetFilter.assignees.includes(person)
+          const btn = whoPills.createEl('button', {
+            cls: `pm-inspector-preset-btn ${active ? 'is-active' : ''}`,
+            text: displayName(person),
+            attr: { type: 'button' }
+          })
+          btn.addEventListener('click', () => {
+            this.facetFilter.assignees = active
+              ? this.facetFilter.assignees.filter((x) => x !== person)
+              : [...this.facetFilter.assignees, person]
+            applyChange()
+          })
+        }
+      }
+
+      // Tag pills
+      const tags = collectAllTags(scope.tasks())
+      if (tags.length) {
+        const tagGroup = pop.createDiv('pm-studio-filter-group')
+        tagGroup.createDiv({ cls: 'pm-inspector-label', text: t('studio.inspectorTags') })
+        const tagPills = tagGroup.createDiv('pm-studio-filter-pills')
+        for (const tag of tags.slice(0, 14)) {
+          const active = this.facetFilter.tags.includes(tag)
+          const btn = tagPills.createEl('button', {
+            cls: `pm-inspector-preset-btn ${active ? 'is-active' : ''}`,
+            text: `#${tag}`,
+            attr: { type: 'button' }
+          })
+          btn.addEventListener('click', () => {
+            this.facetFilter.tags = active
+              ? this.facetFilter.tags.filter((x) => x !== tag)
+              : [...this.facetFilter.tags, tag]
+            applyChange()
+          })
+        }
+      }
+
+      pop.scrollTop = scrollTop
     }
 
-    // Tag pills
-    const tags = collectAllTags(scope.tasks())
-    if (tags.length) {
-      const tagGroup = pop.createDiv('pm-studio-filter-group')
-      tagGroup.createDiv({ cls: 'pm-inspector-label', text: t('studio.inspectorTags') })
-      const tagPills = tagGroup.createDiv('pm-studio-filter-pills')
-      for (const tag of tags.slice(0, 14)) {
-        const active = this.facetFilter.tags.includes(tag)
-        const btn = tagPills.createEl('button', {
-          cls: `pm-inspector-preset-btn ${active ? 'is-active' : ''}`,
-          text: `#${tag}`,
-          attr: { type: 'button' }
-        })
-        btn.addEventListener('click', () => {
-          this.facetFilter.tags = active
-            ? this.facetFilter.tags.filter((x) => x !== tag)
-            : [...this.facetFilter.tags, tag]
-          applyChange()
-        })
-      }
-    }
+    renderPopContent()
 
     const onDown = (ev: MouseEvent) => {
       if (ev.target instanceof Node && !anchorEl.contains(ev.target)) {
@@ -1317,7 +1318,7 @@ export class ProjectView extends ItemView {
     this.dockEl.createDiv('pm-studio-dock-sep')
 
     const undoBtn = this.dockEl.createEl('button', {
-      cls: 'clickable-icon pm-studio-dock-undo',
+      cls: 'clickable-icon pm-studio-dock-icon-btn pm-studio-dock-undo',
       attr: { type: 'button', 'aria-label': t('studio.undoTip') }
     })
     setIcon(undoBtn, 'undo-2')
@@ -1327,7 +1328,7 @@ export class ProjectView extends ItemView {
     this.dockUndoBtn = undoBtn
 
     const redoBtn = this.dockEl.createEl('button', {
-      cls: 'clickable-icon pm-studio-dock-undo',
+      cls: 'clickable-icon pm-studio-dock-icon-btn pm-studio-dock-undo',
       attr: { type: 'button', 'aria-label': t('studio.redoTip') }
     })
     setIcon(redoBtn, 'redo-2')
@@ -1348,7 +1349,7 @@ export class ProjectView extends ItemView {
     todayBtn.addEventListener('click', () => this.ganttView?.scrollToToday())
 
     const jumpBtn = this.dockEl.createEl('button', {
-      cls: 'clickable-icon pm-studio-dock-help-btn',
+      cls: 'clickable-icon pm-studio-dock-icon-btn',
       attr: { type: 'button', title: t('gantt.jumpToDate'), 'aria-label': t('gantt.jumpToDate') }
     })
     setIcon(jumpBtn, 'calendar-search')
@@ -1358,11 +1359,14 @@ export class ProjectView extends ItemView {
     })
 
     const fitBtn = this.dockEl.createEl('button', {
-      cls: 'pm-studio-dock-btn',
-      attr: { type: 'button', title: t('gantt.fitToProjectTip') }
+      cls: 'clickable-icon pm-studio-dock-icon-btn',
+      attr: {
+        type: 'button',
+        title: `${t('gantt.fitToProject')} — ${t('gantt.fitToProjectTip')}`,
+        'aria-label': t('gantt.fitToProject')
+      }
     })
-    setIcon(fitBtn.createSpan('pm-studio-dock-icon'), 'maximize-2')
-    fitBtn.createSpan({ text: t('gantt.fitToProject') })
+    setIcon(fitBtn, 'maximize-2')
     fitBtn.addEventListener('click', () => {
       const fitted = this.ganttView?.fitToProject()
       if (!fitted) return
@@ -1392,7 +1396,7 @@ export class ProjectView extends ItemView {
     setIcon(zoomIn, 'plus')
 
     const helpBtn = this.dockEl.createEl('button', {
-      cls: 'clickable-icon pm-studio-dock-help-btn',
+      cls: 'clickable-icon pm-studio-dock-icon-btn',
       attr: { type: 'button', title: t('gantt.shortcutsTitle'), 'aria-label': t('gantt.shortcutsTitle') }
     })
     setIcon(helpBtn, 'help-circle')
@@ -1635,13 +1639,25 @@ export class ProjectView extends ItemView {
       }
     }
 
-    pop.createDiv({ cls: 'pm-health-sub', text: t('health.trend14d') })
+    const total14d = stats.dailyCompleted14d.reduce((a, b) => a + b, 0)
+    const trendHead = pop.createDiv('pm-inspector-sec-head')
+    trendHead.createDiv({ cls: 'pm-health-sub', text: t('health.trend14d') })
+    trendHead.createSpan({ cls: 'pm-inspector-count', text: t('health.completed14d', { count: total14d }) })
     const maxDaily = Math.max(1, ...stats.dailyCompleted14d)
-    const sparkSvg = svgEl('svg', { width: 220, height: 34, class: 'pm-health-sparkline' })
-    const pts = stats.dailyCompleted14d
-      .map((val, i) => `${Math.round((i / 13) * 212) + 4},${Math.round(30 - (val / maxDaily) * 24)}`)
-      .join(' ')
+    const sparkSvg = svgEl('svg', { width: 220, height: 38, viewBox: '0 0 220 38', class: 'pm-health-sparkline' })
+    sparkSvg.appendChild(svgEl('line', { x1: 4, y1: 32, x2: 216, y2: 32, class: 'pm-health-spark-axis' }))
+    const coords = stats.dailyCompleted14d.map((val, i) => [
+      Math.round((i / 13) * 212) + 4,
+      Math.round(32 - (val / maxDaily) * 25)
+    ])
+    const pts = coords.map(([x, y]) => `${x},${y}`).join(' ')
+    const areaPts = `4,32 ${pts} 216,32`
+    sparkSvg.appendChild(svgEl('polygon', { points: areaPts, class: 'pm-health-spark-area' }))
     sparkSvg.appendChild(svgEl('polyline', { points: pts, fill: 'none', class: 'pm-health-spark-line' }))
+    const last = coords[coords.length - 1]
+    if (last) {
+      sparkSvg.appendChild(svgEl('circle', { cx: last[0], cy: last[1], r: 2.5, class: 'pm-health-spark-dot' }))
+    }
     pop.appendChild(sparkSvg)
 
     const onDown = (ev: MouseEvent) => {

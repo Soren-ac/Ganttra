@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_STATUSES, Temporal, makeProject, makeTask } from '@ganttra/core'
+import { DEFAULT_PRIORITIES, DEFAULT_STATUSES, Temporal, makeProject, makeTask } from '@ganttra/core'
 import { svgEl } from '#dom'
 import { BAR_PADDING, ROW_HEIGHT, buildTimelineConfig } from './TimelineConfig'
 import {
@@ -267,5 +267,117 @@ describe('drawProjectRollupBar & drawPhaseBands', () => {
     expect(headerSvg.querySelector('.pm-gantt-phase-label')?.textContent).toBe('Sprint 1')
     expect(g.querySelector('.pm-gantt-project-rollup-bar')).not.toBeNull()
     expect(g.querySelector('.pm-gantt-project-rollup-ms')).not.toBeNull()
+  })
+
+  it('renders 4-tier priority weight via micro-hatch and engraved chevrons without color stripes', () => {
+    const criticalTask = makeTask({
+      id: 'p-crit',
+      title: 'Critical Work',
+      status: 'todo',
+      priority: 'critical',
+      start: '2026-12-01',
+      due: '2026-12-08'
+    })
+    const highTask = makeTask({
+      id: 'p-high',
+      title: 'High Work',
+      status: 'in-progress',
+      priority: 'high',
+      start: '2026-12-02',
+      due: '2026-12-09'
+    })
+    const mediumTask = makeTask({
+      id: 'p-med',
+      title: 'Medium Work',
+      status: 'in-progress',
+      priority: 'medium',
+      start: '2026-12-03',
+      due: '2026-12-10'
+    })
+    const lowTask = makeTask({
+      id: 'p-low',
+      title: 'Low Work',
+      status: 'todo',
+      priority: 'low',
+      start: '2026-12-04',
+      due: '2026-12-11'
+    })
+    const cfg = buildTimelineConfig([criticalTask, highTask, mediumTask, lowTask], 'day', { zoom: 100 })
+    const svg = svgEl('svg', { width: cfg.totalWidth, height: 240 })
+    const headerSvg = svgEl('svg', { width: cfg.totalWidth, height: 56 })
+    const g = svgEl('g', {})
+    svg.appendChild(g)
+    const canvas = { svgEl: svg, headerSvgEl: headerSvg, cfg, weekLabel: 'weekNumber' as const }
+
+    const critDrawn = drawTaskBar(
+      g,
+      canvas,
+      DEFAULT_STATUSES,
+      criticalTask,
+      0,
+      '#94a3b8',
+      '',
+      false,
+      DEFAULT_PRIORITIES[0],
+      'critical'
+    )
+    expect(critDrawn?.barGroup.getAttribute('data-status')).toBe('todo')
+    expect(critDrawn?.barGroup.getAttribute('data-priority')).toBe('critical')
+    expect(critDrawn?.barGroup.getAttribute('data-priority-tier')).toBe('critical')
+    expect(critDrawn?.barGroup.querySelector('.pm-gantt-bar-priority')).toBeNull()
+    expect(critDrawn?.barGroup.querySelector('.pm-gantt-bar-hatch')?.getAttribute('fill')).toBe(
+      'url(#pm-priority-hatch)'
+    )
+    expect(svg.querySelector('defs #pm-priority-hatch')).not.toBeNull()
+    expect(critDrawn?.barGroup.querySelectorAll('.pm-gantt-bar-priority-glyph path').length).toBe(2)
+    expect(critDrawn?.rect.querySelector('title')?.textContent).toContain(DEFAULT_PRIORITIES[0].label)
+
+    const highDrawn = drawTaskBar(
+      g,
+      canvas,
+      DEFAULT_STATUSES,
+      highTask,
+      1,
+      '#6366f1',
+      '',
+      false,
+      DEFAULT_PRIORITIES[1],
+      'high'
+    )
+    expect(highDrawn?.barGroup.getAttribute('data-priority-tier')).toBe('high')
+    expect(highDrawn?.barGroup.querySelector('.pm-gantt-bar-hatch')).toBeNull()
+    expect(highDrawn?.barGroup.querySelectorAll('.pm-gantt-bar-priority-glyph path').length).toBe(1)
+
+    const medDrawn = drawTaskBar(
+      g,
+      canvas,
+      DEFAULT_STATUSES,
+      mediumTask,
+      2,
+      '#6366f1',
+      '',
+      false,
+      DEFAULT_PRIORITIES[2],
+      'medium'
+    )
+    expect(medDrawn?.barGroup.getAttribute('data-priority-tier')).toBe('medium')
+    expect(medDrawn?.barGroup.querySelector('.pm-gantt-bar-hatch')).toBeNull()
+    expect(medDrawn?.barGroup.querySelector('.pm-gantt-bar-priority-glyph')).toBeNull()
+
+    const lowDrawn = drawTaskBar(
+      g,
+      canvas,
+      DEFAULT_STATUSES,
+      lowTask,
+      3,
+      '#94a3b8',
+      '',
+      false,
+      DEFAULT_PRIORITIES[3],
+      'low'
+    )
+    expect(lowDrawn?.barGroup.getAttribute('data-priority-tier')).toBe('low')
+    expect(lowDrawn?.barGroup.querySelector('.pm-gantt-bar-hatch')).toBeNull()
+    expect(lowDrawn?.barGroup.querySelector('.pm-gantt-bar-priority-glyph')).toBeNull()
   })
 })

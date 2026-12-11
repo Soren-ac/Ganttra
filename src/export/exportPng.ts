@@ -1,6 +1,6 @@
 import { Notice, Platform, normalizePath } from 'obsidian'
 import { type Project, flattenTasks, sanitizeFileName, t, today } from '@ganttra/core'
-import { HEADER_HEIGHT, ROW_HEIGHT, truncateBarLabel } from '@ganttra/ui'
+import { HEADER_HEIGHT, ROW_HEIGHT, resolvePriorityTier, truncateBarLabel } from '@ganttra/ui'
 import type PMPlugin from '#main'
 import { type ProjectScope, folderOf } from '#store'
 import type { ProjectView } from '../views/ProjectView'
@@ -12,6 +12,8 @@ const SVG_COPY_PROPS = [
   'stroke-width',
   'stroke-dasharray',
   'stroke-opacity',
+  'stroke-linecap',
+  'stroke-linejoin',
   'opacity',
   'font-family',
   'font-size',
@@ -74,7 +76,6 @@ export function composeGanttSvg(view: ProjectView): ComposedGanttSvg {
   const borderSubtle = cs.getPropertyValue('--pm-border-subtle').trim() || 'rgba(255,255,255,0.08)'
   const textNormal = cs.getPropertyValue('--text-normal').trim() || '#e4e4e7'
   const textMuted = cs.getPropertyValue('--text-muted').trim() || '#a1a1aa'
-  const textFaint = cs.getPropertyValue('--text-faint').trim() || '#71717a'
   const fontFamily = cs.getPropertyValue('--font-interface').trim() || 'system-ui, sans-serif'
 
   const leftW = ganttView.getLabelWidth()
@@ -147,6 +148,7 @@ export function composeGanttSvg(view: ProjectView): ComposedGanttSvg {
     const { task, depth } = entry
     const rowY = bannerH + HEADER_HEIGHT + idx * ROW_HEIGHT
     const stColor = scope.configOf(task.id).statuses.find((s) => s.id === task.status)?.color ?? textMuted
+    const priTier = resolvePriorityTier(task.priority, scope.configOf(task.id).priorities)
     const indentX = 14 + depth * 18
     const dotX = indentX + 6
     const dotY = rowY + ROW_HEIGHT / 2
@@ -163,23 +165,57 @@ export function composeGanttSvg(view: ProjectView): ComposedGanttSvg {
     )
     root.appendChild(makeSvgNode('circle', { cx: dotX, cy: dotY, r: 3.5, fill: stColor }))
 
+    if (priTier === 'critical' || priTier === 'high') {
+      const gx = dotX + 9
+      const gy = dotY - 4.5
+      const chevronAttrs = {
+        fill: 'none',
+        stroke: textMuted,
+        'stroke-width': 1.5,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round'
+      }
+      if (priTier === 'critical') {
+        root.appendChild(
+          makeSvgNode('path', {
+            ...chevronAttrs,
+            d: `M ${gx + 1.2} ${gy + 4.6} L ${gx + 4.5} ${gy + 1.5} L ${gx + 7.8} ${gy + 4.6}`
+          })
+        )
+        root.appendChild(
+          makeSvgNode('path', {
+            ...chevronAttrs,
+            d: `M ${gx + 1.2} ${gy + 8.0} L ${gx + 4.5} ${gy + 4.9} L ${gx + 7.8} ${gy + 8.0}`
+          })
+        )
+      } else {
+        root.appendChild(
+          makeSvgNode('path', {
+            ...chevronAttrs,
+            d: `M ${gx + 1.2} ${gy + 6.2} L ${gx + 4.5} ${gy + 2.8} L ${gx + 7.8} ${gy + 6.2}`
+          })
+        )
+      }
+    }
+
+    const titleX = priTier === 'critical' || priTier === 'high' ? dotX + 24 : dotX + 12
     const titleNode = makeSvgNode('text', {
-      x: dotX + 12,
+      x: titleX,
       y: dotY,
       fill: textNormal,
       'font-family': fontFamily,
       'font-size': 12.5,
-      'font-weight': task.subtasks.length ? 600 : 500,
+      'font-weight': task.subtasks.length ? 600 : priTier === 'low' ? 400 : 500,
       'dominant-baseline': 'central'
     })
-    titleNode.textContent = truncateBarLabel(task.title, Math.max(60, leftW - dotX - 58))
+    titleNode.textContent = truncateBarLabel(task.title, Math.max(60, leftW - titleX - 46))
     root.appendChild(titleNode)
 
     if (task.progress > 0) {
       const pctNode = makeSvgNode('text', {
         x: leftW - 12,
         y: dotY,
-        fill: textFaint,
+        fill: textMuted,
         'font-family': fontFamily,
         'font-size': 11,
         'text-anchor': 'end',

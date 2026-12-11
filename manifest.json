@@ -1,7 +1,7 @@
 {
   "id": "ganttra",
   "name": "Ganttra",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minAppVersion": "1.13.0",
   "description": "Plan projects in a Gantt timeline with task dependencies, scheduling and custom fields stored in Markdown notes.",
   "author": "Soren-ac",

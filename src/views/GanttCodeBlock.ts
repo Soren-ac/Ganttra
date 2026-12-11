@@ -7,8 +7,10 @@ import {
   flattenTasks,
   getCompleteStatusId,
   getDefaultStatusId,
+  getPriorityConfig,
   isTerminalStatus,
   makeDefaultFilter,
+  priorityIcon,
   t,
   today
 } from '@ganttra/core'
@@ -24,10 +26,12 @@ import {
   drawMilestoneLabels,
   drawRowHover,
   drawTaskBar,
+  isIconName,
   renderGridLines,
   renderStatusDot,
   renderTimelineHeader,
   renderTodayLine,
+  resolvePriorityTier,
   safeAsync,
   svgEl
 } from '@ganttra/ui'
@@ -219,6 +223,23 @@ class GanttraBlockChild extends MarkdownRenderChild {
           await this.renderBlock()
         })
       )
+      const taskCfg = scope.configOf(task.id)
+      const pCfg = getPriorityConfig(taskCfg.priorities, task.priority)
+      const pRank = taskCfg.priorities.findIndex((p) => p.id === task.priority)
+      const priBadge = rowEl.createSpan({
+        cls:
+          pRank === 0 || pRank === 1
+            ? 'pm-gantt-priority-hit pm-gantt-priority-hit--elevated pm-gantt-priority-hit--static'
+            : 'pm-gantt-priority-hit pm-gantt-priority-hit--static',
+        attr: { title: pCfg?.label ?? task.priority }
+      })
+      priBadge.style.setProperty('--pm-priority-color', pCfg?.color ?? 'var(--text-muted)')
+      priBadge.dataset.priority = task.priority
+      const pIcon = priorityIcon(taskCfg.priorities, task.priority, taskCfg.priorityIcons)
+      if (pIcon && isIconName(pIcon)) setIcon(priBadge, pIcon)
+      else if (pCfg?.icon) priBadge.setText(pCfg.icon)
+      else priBadge.createSpan({ cls: 'pm-gantt-priority-bar' })
+
       rowEl.createSpan({ cls: 'pm-gantt-label-title', text: task.title })
       if (task.docs?.length) {
         const badge = rowEl.createSpan('pm-gantt-doc-badge')
@@ -234,7 +255,18 @@ class GanttraBlockChild extends MarkdownRenderChild {
         const diamond = drawMilestoneDiamond(barsGroup, canvas, task, rowIdx, color)
         diamond?.addEventListener('click', () => openTask(task))
       } else {
-        const drawn = drawTaskBar(barsGroup, canvas, scope.configOf(task.id).statuses, task, rowIdx, color)
+        const drawn = drawTaskBar(
+          barsGroup,
+          canvas,
+          scope.configOf(task.id).statuses,
+          task,
+          rowIdx,
+          color,
+          '',
+          false,
+          pCfg,
+          resolvePriorityTier(task.priority, taskCfg.priorities)
+        )
         drawn?.rect.addEventListener('click', () => openTask(task))
       }
     })

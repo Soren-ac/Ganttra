@@ -5,12 +5,15 @@ import {
   CollapseToggle,
   IconButton,
   ROW_HEIGHT,
+  isIconName,
   renderProjectChip,
   renderStatusDot,
   safeAsync
 } from '@ganttra/ui'
 import type PMPlugin from '#main'
 import {
+  type PriorityConfig,
+  type PriorityIconSet,
   type Project,
   type StatusConfig,
   type Task,
@@ -19,8 +22,10 @@ import {
   findParentId,
   findTaskById,
   flattenTasks,
+  getPriorityConfig,
   locale,
   makeTask,
+  priorityIcon,
   t,
   tn,
   today
@@ -56,6 +61,8 @@ export interface LabelContext {
   plugin: PMPlugin
   scope: ProjectScope
   statuses: StatusConfig[]
+  priorities: PriorityConfig[]
+  priorityIcons: PriorityIconSet
   collapsedIds: ReadonlySet<string>
   hasHierarchy: boolean
   selectedTaskId: string | null
@@ -72,6 +79,12 @@ function nextStatus(currentId: string, statuses: StatusConfig[]): StatusConfig |
   if (!statuses.length) return undefined
   const idx = statuses.findIndex((s) => s.id === currentId)
   return statuses[(idx + 1) % statuses.length]
+}
+
+function nextPriority(currentId: string, priorities: PriorityConfig[]): PriorityConfig | undefined {
+  if (!priorities.length) return undefined
+  const idx = priorities.findIndex((p) => p.id === currentId)
+  return priorities[(idx + 1) % priorities.length]
 }
 
 function openInlineRename(titleEl: HTMLElement, task: Task, project: Project, ctx: LabelContext): void {
@@ -287,6 +300,36 @@ export function renderTaskLabel(
       if (!next) return
       const donePatch = next.complete && task.progress < 100 ? { progress: 100 } : {}
       await ctx.plugin.store.updateTask(project, task.id, { status: next.id, ...donePatch })
+      await ctx.onRefresh()
+    })
+  )
+
+  const taskCfg = ctx.scope.configOf(task.id)
+  const taskPriorities = taskCfg.priorities.length ? taskCfg.priorities : ctx.priorities
+  const taskIconSet = taskCfg.priorityIcons ?? ctx.priorityIcons
+  const pCfg = getPriorityConfig(taskPriorities, task.priority)
+  const pRank = taskPriorities.findIndex((p) => p.id === task.priority)
+  const priHit = el.createSpan({
+    cls: pRank === 0 || pRank === 1 ? 'pm-gantt-priority-hit pm-gantt-priority-hit--elevated' : 'pm-gantt-priority-hit',
+    attr: { title: t('studio.cyclePriorityHint', { label: pCfg?.label ?? task.priority }) }
+  })
+  priHit.style.setProperty('--pm-priority-color', pCfg?.color ?? 'var(--text-muted)')
+  priHit.dataset.priority = task.priority
+  const pIcon = priorityIcon(taskPriorities, task.priority, taskIconSet)
+  if (pIcon && isIconName(pIcon)) {
+    setIcon(priHit, pIcon)
+  } else if (pCfg?.icon) {
+    priHit.setText(pCfg.icon)
+  } else {
+    priHit.createSpan({ cls: 'pm-gantt-priority-bar' })
+  }
+  priHit.addEventListener(
+    'click',
+    safeAsync(async (e: MouseEvent) => {
+      e.stopPropagation()
+      const next = nextPriority(task.priority, taskPriorities)
+      if (!next) return
+      await ctx.plugin.store.updateTask(project, task.id, { priority: next.id })
       await ctx.onRefresh()
     })
   )
