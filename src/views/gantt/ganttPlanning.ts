@@ -12,6 +12,25 @@ import {
   isTerminalStatus,
   today
 } from '@ganttra/core'
+import { type TimelineCfg, dateToX, xToDate } from '@ganttra/ui'
+
+export interface GanttScrollPosition {
+  top: number
+  anchorDate: Temporal.PlainDate
+  offset: number
+}
+
+/** Capture scroll offsets relative to the anchor date's exact pixel edge. */
+export function captureScrollPosition(cfg: TimelineCfg, scrollLeft: number, scrollTop: number): GanttScrollPosition {
+  const anchorDate = xToDate(cfg, scrollLeft)
+  const offset = dateToX(cfg, anchorDate) - scrollLeft
+  return { top: scrollTop, anchorDate, offset }
+}
+
+/** Resolve horizontal scrollLeft from a captured scroll position on a possibly shifted TimelineCfg. */
+export function resolveScrollLeft(cfg: TimelineCfg, pos: GanttScrollPosition): number {
+  return Math.max(0, dateToX(cfg, pos.anchorDate) - pos.offset)
+}
 
 export type GanttGroupBy = 'none' | 'assignee' | 'status' | 'priority'
 export type GanttSortBy = 'manual' | 'start' | 'due' | 'priority'

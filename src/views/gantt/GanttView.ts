@@ -62,11 +62,17 @@ import type { RendererContext } from './GanttRenderer'
 import { clearActiveDraggedTaskId, getActiveDraggedTaskId, renderTaskLabel } from './TaskLabelRenderer'
 import {
   type GanttGroupBy,
+  type GanttScrollPosition,
   type GanttSortBy,
+  captureScrollPosition,
   computeImpactChain,
   countAssigneeOverlaps,
+  resolveScrollLeft,
   sortTasksTree
 } from './ganttPlanning'
+
+export type { GanttScrollPosition }
+export { captureScrollPosition, resolveScrollLeft }
 
 type VisualRow =
   | {
@@ -319,8 +325,10 @@ export class GanttView implements SubView {
   private shellCleanupFns: (() => void)[] = []
   private headerStickyEl: HTMLElement | null = null
   private svgContainerEl: HTMLElement | null = null
+  private leftHeaderEl: HTMLElement | null = null
+  private leftRowsEl: HTMLElement | null = null
   private syncSpacerFn: (() => void) | null = null
-  private pendingScroll: { top: number; anchorDate: Temporal.PlainDate; offset?: number } | null = null
+  private pendingScroll: GanttScrollPosition | null = null
   private zoomFrame: number | null = null
   private pendingZoomFactor = 1
   private pendingZoomClientX: number | undefined = undefined
@@ -404,21 +412,72 @@ export class GanttView implements SubView {
     this.clearShellCleanup()
     this.headerStickyEl = null
     this.svgContainerEl = null
+    this.leftHeaderEl = null
+    this.leftRowsEl = null
+    this.minimapWrapEl = null
+    this.syncMinimapLensFn = null
     this.syncSpacerFn = null
   }
 
-  getScrollPosition(): { top: number; anchorDate: Temporal.PlainDate } {
-    const top = this.scrollEl?.scrollTop ?? 0
-    const anchorDate = this.scrollEl ? xToDate(this.cfg, this.scrollEl.scrollLeft) : today()
-    return { top, anchorDate }
+  getScrollPosition(): GanttScrollPosition {
+    if (!this.scrollEl || !this.cfg) {
+      return { top: 0, anchorDate: today(), offset: 0 }
+    }
+    return captureScrollPosition(this.cfg, this.scrollEl.scrollLeft, this.scrollEl.scrollTop)
   }
 
-  setPendingScroll(pos: { top: number; anchorDate: Temporal.PlainDate }): void {
+  setPendingScroll(pos: GanttScrollPosition): void {
     this.pendingScroll = pos
   }
 
+  updateScope(scope: ProjectScope, query?: TaskQuery): void {
+    this.scope = scope
+    if (query) this.query = query
+    this.refresh()
+  }
+
   refresh(): void {
-    this.pendingScroll = this.getScrollPosition()
+    if (this.scrollEl && this.leftBodyEl && this.leftRowsEl && this.headerStickyEl && this.svgContainerEl && this.cfg) {
+      const prevScrollLeft = this.scrollEl.scrollLeft
+      const prevScrollTop = this.scrollEl.scrollTop
+      const prevStartDate = this.cfg.startDate
+      const prevDayWidth = this.cfg.dayWidth
+      const pos = this.getScrollPosition()
+
+      const activeTasks = this.getVisibleTasks()
+      this.criticalIds = this.criticalPath ? computeCriticalPath(activeTasks) : new Set()
+      this.collapsedIds = collapsedTaskIds(this.plugin.settings, this.scope.projects)
+      this.buildVisualRows(activeTasks)
+      const visibleIdSet = new Set(this.flatTasks.map((f) => f.task.id))
+      for (const id of this.selectedTaskIds) {
+        if (!visibleIdSet.has(id)) this.selectedTaskIds.delete(id)
+      }
+      this.cfg = buildTimelineConfig(activeTasks, this.granularity, {
+        zoom: this.zoom,
+        isHidden: nonWorkingDay(this.nonWorkingDays, this.plugin.settings.holidays),
+        minWidth: Math.max(400, this.container.clientWidth - this.labelWidth)
+      })
+
+      this.renderLeftHeader(activeTasks)
+      this.leftRowsEl.empty()
+      this.renderLeftLabels(this.leftRowsEl, activeTasks)
+      this.redrawTimelineSvg(activeTasks)
+      this.renderBulkActionBar()
+
+      const nextScrollLeft =
+        this.cfg.startDate.equals(prevStartDate) && this.cfg.dayWidth === prevDayWidth
+          ? prevScrollLeft
+          : resolveScrollLeft(this.cfg, pos)
+      this.scrollEl.scrollLeft = Math.max(0, nextScrollLeft)
+      this.scrollEl.scrollTop = prevScrollTop
+      this.leftBodyEl.scrollTop = this.scrollEl.scrollTop
+      this.syncSpacerFn?.()
+      this.syncMinimapLensFn?.()
+      return
+    }
+    if (this.scrollEl && this.cfg) {
+      this.pendingScroll = this.getScrollPosition()
+    }
     this.render()
   }
 
@@ -583,30 +642,12 @@ export class GanttView implements SubView {
     leftPanel.style.minWidth = `${this.labelWidth}px`
     const leftHeader = leftPanel.createDiv('pm-gantt-left-header')
     leftHeader.style.height = `${HEADER_HEIGHT}px`
-    leftHeader.createSpan({ text: t('columns.task'), cls: 'pm-gantt-left-header-label' })
-    const parentTasks = flattenTasks(activeTasks).filter((f) => f.task.subtasks.length > 0)
-    if (parentTasks.length) {
-      const allCollapsed = parentTasks.every((f) => this.collapsedIds.has(f.task.id))
-      const collapseBtn = leftHeader.createEl('button', {
-        cls: 'clickable-icon pm-gantt-collapse-all-btn',
-        attr: {
-          type: 'button',
-          title: t('studio.expandCollapseAll'),
-          'aria-label': t('studio.expandCollapseAll')
-        }
-      })
-      setIcon(collapseBtn, allCollapsed ? 'chevrons-up-down' : 'chevrons-down-up')
-      collapseBtn.addEventListener(
-        'click',
-        safeAsync(async () => {
-          setAllCollapsed(this.plugin.settings, this.scope.projects, !allCollapsed)
-          await this.plugin.saveSettings()
-          this.refresh()
-        })
-      )
-    }
+    this.leftHeaderEl = leftHeader
+    this.renderLeftHeader(activeTasks)
     const leftBody = leftPanel.createDiv('pm-gantt-left-body')
     this.leftBodyEl = leftBody
+    const leftRows = leftBody.createDiv('pm-gantt-left-rows')
+    this.leftRowsEl = leftRows
 
     const resizeHandle = wrapper.createDiv('pm-gantt-resize-handle')
     let resizing = false
@@ -873,7 +914,7 @@ export class GanttView implements SubView {
       for (const handler of keyHandlers) this.keyScope.unregister(handler)
     })
 
-    this.renderLeftLabels(leftBody, activeTasks)
+    this.renderLeftLabels(leftRows, activeTasks)
     this.redrawTimelineSvg(activeTasks)
 
     const onLeftWheel = (e: WheelEvent) => {
@@ -978,11 +1019,40 @@ export class GanttView implements SubView {
     syncSpacer()
     if (this.pendingScroll) {
       this.scrollEl.scrollTop = this.pendingScroll.top
-      const { anchorDate, offset = 0 } = this.pendingScroll
-      this.scrollEl.scrollLeft = Math.max(0, dateToX(this.cfg, anchorDate) - offset)
+      this.scrollEl.scrollLeft = resolveScrollLeft(this.cfg, this.pendingScroll)
+      leftBody.scrollTop = this.scrollEl.scrollTop
+      this.syncMinimapLensFn?.()
       this.pendingScroll = null
     } else {
       this.scrollToToday()
+    }
+  }
+
+  private renderLeftHeader(activeTasks: Task[]): void {
+    const leftHeader = this.leftHeaderEl
+    if (!leftHeader) return
+    leftHeader.empty()
+    leftHeader.createSpan({ text: t('columns.task'), cls: 'pm-gantt-left-header-label' })
+    const parentTasks = flattenTasks(activeTasks).filter((f) => f.task.subtasks.length > 0)
+    if (parentTasks.length) {
+      const allCollapsed = parentTasks.every((f) => this.collapsedIds.has(f.task.id))
+      const collapseBtn = leftHeader.createEl('button', {
+        cls: 'clickable-icon pm-gantt-collapse-all-btn',
+        attr: {
+          type: 'button',
+          title: t('studio.expandCollapseAll'),
+          'aria-label': t('studio.expandCollapseAll')
+        }
+      })
+      setIcon(collapseBtn, allCollapsed ? 'chevrons-up-down' : 'chevrons-down-up')
+      collapseBtn.addEventListener(
+        'click',
+        safeAsync(async () => {
+          setAllCollapsed(this.plugin.settings, this.scope.projects, !allCollapsed)
+          await this.plugin.saveSettings()
+          this.refresh()
+        })
+      )
     }
   }
 

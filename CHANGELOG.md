@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- Preserve the Gantt chart's horizontal and vertical scroll position when tasks or project data refresh.
+- Keep the task inspector's scroll position when the same task refreshes, and sync open drawers with reloaded project data.
+
 ## 0.2.1
 
 - Distinguish task priorities on Gantt bars, embedded timelines, and exports. Click a task's priority indicator in the task list to cycle through project priorities.

@@ -65,6 +65,7 @@ export class TaskInspectorDrawer {
   readonly el: HTMLElement
   private project: Project | null = null
   private taskId: string | null = null
+  private paintedTaskId: string | null = null
   private requestSeq = 0
   private drawerCleanupFns: (() => void)[] = []
 
@@ -123,12 +124,15 @@ export class TaskInspectorDrawer {
     this.clearDrawerCleanup()
     this.requestSeq++
     this.taskId = null
+    this.paintedTaskId = null
     this.project = null
     this.el.removeClass('is-open')
     if (!silent) this.callbacks.onClose()
   }
 
   private paint(project: Project, task: Task): void {
+    const prevBodyScroll =
+      this.paintedTaskId === task.id ? (this.el.querySelector<HTMLElement>('.pm-inspector-body')?.scrollTop ?? 0) : 0
     this.clearDrawerCleanup()
     const config: ResolvedProjectConfig = this.plugin.store.configFor(project)
     const statusCfg = config.statuses.find((s) => s.id === task.status)
@@ -336,6 +340,8 @@ export class TaskInspectorDrawer {
         await this.callbacks.onRefresh()
       })
     )
+    this.paintedTaskId = task.id
+    if (prevBodyScroll > 0) body.scrollTop = prevBodyScroll
   }
 
   private paintScheduleSection(body: HTMLElement, project: Project, task: Task): void {

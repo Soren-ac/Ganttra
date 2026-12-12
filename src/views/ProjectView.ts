@@ -40,7 +40,7 @@ import { exportGanttAsPng } from '../export/exportPng'
 import { exportViewAsHtml } from '../export/exportView'
 import { formatGanttraCodeBlock } from './ganttBlockOptions'
 import { type GanttGroupBy, type GanttSortBy, computeHealthStats, findConflictPatches } from './gantt/ganttPlanning'
-import { GanttView } from './gantt/GanttView'
+import { type GanttScrollPosition, GanttView } from './gantt/GanttView'
 import { TaskInspectorDrawer } from './gantt/TaskInspectorDrawer'
 import { ProjectSettingsDrawer } from './gantt/ProjectSettingsDrawer'
 import { ProjectDocsDrawer } from './gantt/ProjectDocsDrawer'
@@ -143,6 +143,7 @@ export class ProjectView extends ItemView {
   private dockZoomValEl: HTMLButtonElement | null = null
   private dockScaleBtns = new Map<GanttGranularity, HTMLButtonElement>()
   private persistTimer: number | null = null
+  private reloadSeq = 0
 
   constructor(leaf: WorkspaceLeaf, plugin: PMPlugin) {
     super(leaf)
@@ -466,7 +467,7 @@ export class ProjectView extends ItemView {
     await promptAndShiftProject(this.plugin, primary, () => this.refreshCurrent())
   }
 
-  private async loadScope(): Promise<void> {
+  private async loadScope(pendingScroll?: GanttScrollPosition): Promise<void> {
     if (!this.spec) {
       const refs = this.plugin.index.projectRefs()
       this.spec = refs.length ? { kind: 'project', path: refs[0].path } : { kind: 'vault' }
@@ -493,15 +494,52 @@ export class ProjectView extends ItemView {
     this.query = { filter: makeDefaultFilter(), text: '' }
 
     refreshTabTitle(this.leaf)
-    this.renderAll()
+    this.renderAll(pendingScroll)
+  }
+
+  private syncOpenDrawers(): void {
+    if (!this.projectScope) return
+    const inspectorProject =
+      (this.inspector?.currentTaskId ? this.projectScope.projectOf(this.inspector.currentTaskId) : null) ??
+      this.projectScope.primary
+    this.inspector?.sync(inspectorProject)
+    this.projectDrawer?.sync(this.projectScope.primary)
+    this.docsDrawer?.sync(this.projectScope)
   }
 
   private async reloadKeepingScroll(): Promise<void> {
+    const seq = ++this.reloadSeq
     const pos = this.ganttView?.getScrollPosition()
-    await this.loadScope()
-    if (pos && this.ganttView) {
-      this.ganttView.setPendingScroll(pos)
+    if (!this.spec || !this.projectScope || !this.ganttView) {
+      await this.loadScope(pos)
+      return
     }
+    const paths = resolveScopePaths(this.spec, this.plugin.index)
+    const samePaths = paths.length === this.loadedPaths.length && paths.every((p, i) => p === this.loadedPaths[i])
+    if (!samePaths) {
+      await this.loadScope(pos)
+      return
+    }
+    const projects: Project[] = []
+    for (const path of paths) {
+      const loaded = await this.plugin.store.loadProjectByPath(path)
+      if (seq !== this.reloadSeq) return
+      if (loaded) projects.push(loaded)
+    }
+    if (!projects.length) {
+      this.projectScope = null
+      this.renderEmpty()
+      return
+    }
+    this.projectScope = new ProjectScope(this.spec, projects, this.plugin.store)
+    this.rebuildFilter()
+    const accent = this.projectScope.primary?.color ?? 'var(--interactive-accent)'
+    this.contentEl.style.setProperty('--pm-studio-accent', accent)
+    refreshTabTitle(this.leaf)
+    this.renderHeader()
+    this.renderDock()
+    this.ganttView.updateScope(this.projectScope, this.query)
+    this.syncOpenDrawers()
   }
 
   private async refreshCurrent(): Promise<void> {
@@ -512,9 +550,7 @@ export class ProjectView extends ItemView {
     this.renderHeader()
     this.renderDock()
     this.ganttView?.refresh()
-    this.inspector?.sync(this.projectScope.primary)
-    this.projectDrawer?.sync(this.projectScope.primary)
-    this.docsDrawer?.sync(this.projectScope)
+    this.syncOpenDrawers()
   }
 
   private renderEmpty(): void {
@@ -551,7 +587,7 @@ export class ProjectView extends ItemView {
     )
   }
 
-  private renderAll(): void {
+  private renderAll(pendingScroll?: GanttScrollPosition): void {
     if (!this.projectScope) {
       this.renderEmpty()
       return
@@ -562,7 +598,7 @@ export class ProjectView extends ItemView {
     this.contentEl.style.setProperty('--pm-studio-accent', accent)
     this.renderHeader()
     this.renderDock()
-    this.renderGantt()
+    this.renderGantt(pendingScroll)
   }
 
   /**
@@ -1686,7 +1722,7 @@ export class ProjectView extends ItemView {
     }, 300)
   }
 
-  private renderGantt(): void {
+  private renderGantt(pendingScroll?: GanttScrollPosition): void {
     if (!this.projectScope) return
     const prevWidth = this.ganttView?.getLabelWidth()
     this.ganttView?.destroy()
@@ -1722,6 +1758,7 @@ export class ProjectView extends ItemView {
     gantt.setShowBaseline(this.showBaseline)
     gantt.setGroupBy(this.groupBy)
     gantt.setSortBy(this.sortBy)
+    if (pendingScroll) gantt.setPendingScroll(pendingScroll)
     this.ganttView = gantt
     gantt.render()
   }
